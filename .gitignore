@@ -1,0 +1,11 @@
+.venv/
+venv/
+myvenv/
+__pycache__/
+*.pyc
+*.bak
+*.orig
+.env
+ruralcare.db
+*.db
+*.sqlite3

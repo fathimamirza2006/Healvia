@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: healvia
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 8 --timeout 90 --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: APP_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+    # The free plan has NO permanent disk: the SQLite file resets when the service restarts.
+    # For permanent data use a paid plan, uncomment the lines below, and set DATABASE_PATH=/var/data/ruralcare.db
+    # disk:
+    #   name: healvia-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

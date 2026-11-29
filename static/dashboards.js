@@ -1,0 +1,207 @@
+/* Healvia dashboards: makes every sidebar button work (admin, patient, hospital) + map extras. */
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var E = function (x) { return hvEsc(x); };
+  var css = document.createElement("style");
+  css.textContent = ".sec-mode>*:not(.sec-box){display:none!important}.sec-box:empty{display:none}.sec-box .bar{height:14px;border-radius:7px;background:#16a06b;margin:4px 0}.sec-box .bl{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}.sec-box details{border-bottom:1px solid #dce9e2;padding:10px 0}.sec-box summary{cursor:pointer;font-weight:700}.sec-box .kv{display:grid;grid-template-columns:140px 1fr;gap:6px;margin:6px 0}.mapfind{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.mapfind input{flex:1;min-width:200px}.sec-box .note{padding:10px 12px;border-radius:10px;background:#eef7f2;margin:8px 0;font-size:13px}";
+  css.textContent += ".pharmacy-box{flex-wrap:wrap}.pharmacy-box>input,.pharmacy-box>select{flex:1 1 170px;min-width:150px}.pharmacy-box>button{flex:0 0 auto}#hvToasts{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;flex-direction:column;gap:10px;max-width:340px}.hv-toast{background:#fff;border:1px solid #dce9e2;border-left:5px solid #16a06b;border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px #0003;font-size:13px;animation:hvin .3s}.hv-toast b{display:block;margin-bottom:3px}@keyframes hvin{from{transform:translateY(20px);opacity:0}}.hv-banner{background:#b42318;color:#fff;padding:10px 16px;text-align:center;font-weight:700;position:sticky;top:0;z-index:99999}";
+  document.head.appendChild(css);
+
+  var cur = { admin: "dash", patient: "dash", hospital: "dash" };
+  var box = {}, main = {};
+  var card = function (h, b) { return '<div class="dcard"><h3>' + h + "</h3>" + b + "</div>"; };
+  var form = function (inputs, btn, fn) { return '<div class="pharmacy-box" style="margin-top:12px">' + inputs + '<button class="primary" onclick="' + fn + '">' + btn + "</button></div>"; };
+  var inp = function (id, ph, type) { return '<input id="' + id + '" placeholder="' + ph + '"' + (type ? ' type="' + type + '"' : "") + ">"; };
+  var empty = function (rows, msg) { return rows.length ? "" : '<p class="note">' + msg + "</p>"; };
+  var bars = function (obj) { var m = Math.max.apply(null, Object.values(obj).concat([1])); return Object.keys(obj).map(function (k) { return '<div class="bl"><span>' + E(k) + "</span><b>" + obj[k] + '</b></div><div class="bar" style="width:' + Math.max(3, obj[k] / m * 100) + '%"></div>'; }).join(""); };
+  var count = function (arr, key) { var o = {}; arr.forEach(function (x) { o[x[key] || "-"] = (o[x[key] || "-"] || 0) + 1; }); return o; };
+  var apptRows = function (list, acts) { return window.hvTable(["Patient", "Doctor", "Date & Time", "Reason", "Status"].concat(acts ? [""] : []), list.map(function (a) { var r = [E(a.patient_name), E(a.doctor_name), E(a.date) + " " + E(a.time || ""), E(a.reason || ""), hvPill(a.status)]; if (acts) r.push('<span class="viewlink" onclick="hvApptStatus(' + a.id + ",'Confirmed')\">Confirm</span> · <span class=\"viewlink\" onclick=\"hvApptStatus(" + a.id + ",'Cancelled')\">Cancel</span>"); return r; })); };
+  var pwCard = card("🔒 Change password", form(inp("cpOld", "Current password", "password") + inp("cpNew", "New password (6+ characters)", "password"), "Change password", "dashChangePw()") + '<p id="cpMsg" class="note" style="display:none"></p>');
+  var profCard = function () { var u = window.HV_USER || {}; return card("👤 My profile", '<div class="kv"><b>Email</b><span>' + E(u.email) + '</span></div><div class="kv"><b>Role</b><span>' + E(u.role) + '</span></div><div class="kv"><b>Organisation</b><span>' + E(u.org_name || "-") + "</span></div>" + form(inp("pfName", "Name") + inp("pfPhone", "Phone"), "Save profile", "dashSaveProfile()") + '<p id="pfMsg" class="note" style="display:none"></p>'); };
+  var support = card("🎧 Support", '<details><summary>How do I get a doctor appointment?</summary><p>Open Book Appointment, pick a doctor, date and time. The hospital confirms it.</p></details><details><summary>How do I know a medicine is in stock?</summary><p>Use Medicine Availability. Each result shows when the pharmacy last updated it. Please call before visiting.</p></details><details><summary>A hospital on the map is closed</summary><p>On Nearby Healthcare tap the 🚫 button next to it. Places reported closed by 2 people are hidden.</p></details><p class="note">Healvia gives guidance only, not a diagnosis. In an emergency call <b>108</b>.</p>');
+
+  var supportSec = async function () {
+    var role = (window.HV_USER || {}).role, t = (await hvApi("/api/support")).tickets, adm = role === "admin";
+    var contact = adm ? "" : card("✉️ Contact support", form(inp("spSubject", "Subject") + inp("spMsg", "Describe your problem"), "Send", "dashSendSupport()") + '<p id="spOut" class="note" style="display:none"></p>');
+    var list = card(adm ? "🎫 Support tickets" : "🎫 My tickets", window.hvTable(adm ? ["From", "Subject", "Message", "Status", ""] : ["Subject", "Message", "Status", "Date"], t.map(function (x) { return adm ? [E(x.name) + " (" + E(x.role) + ")", E(x.subject), E(x.message), hvPill(x.status), x.status !== "Resolved" ? '<span class="viewlink" onclick="dashResolve(' + x.id + ')">✔ Resolve</span>' : ""] : [E(x.subject), E(x.message), hvPill(x.status), E((x.created_at || "").slice(0, 10))]; })) + empty(t, "No tickets yet."));
+    return contact + list + support;
+  };
+  var SEC = {
+    admin: {
+      users: async function () { var d = await hvApi("/api/users"); return card("👥 Users", window.hvTable(["ID", "Name", "Email", "Phone", "Role", "Status", ""], d.users.map(function (u) { return [u.id, E(u.name), E(u.email), E(u.phone || ""), hvPill(u.role), hvPill(u.status), (u.status === "Pending" ? '<span class="viewlink" onclick="hvApproveUser(' + u.id + ')">✅ Approve</span> · <span class="viewlink" onclick="hvRejectUser(' + u.id + ')">Reject</span> · ' : "") + (u.role !== "admin" ? '<span class="viewlink" onclick="hvDeleteUser(' + u.id + ')">🗑</span>' : "")]; })) + form(inp("auName", "Name") + inp("auEmail", "Email") + inp("auPhone", "Phone") + '<select id="auRole"><option>patient</option><option>doctor</option><option>hospital</option><option>pharmacy</option></select>', "+ Add user", "hvAddUser()")); },
+      doctors: async function () { var d = await hvApi("/api/doctors"), hs = (await hvApi("/api/hospitals")).hospitals; return card("👨‍⚕️ Doctors", window.hvTable(["Name", "Specialty", "Hospital", "Status"], d.doctors.map(function (x) { return [E(x.name), E(x.specialty), E(x.hospital), hvPill(x.status)]; })) + form(inp("adName", "Dr. Name") + inp("adSpec", "Specialty") + '<select id="adHosp">' + hs.map(function (h) { return "<option>" + E(h.name) + "</option>"; }).join("") + "</select>", "+ Add doctor", "hvAddDoctor()")); },
+      hospitals: async function () { var d = await hvApi("/api/hospitals"); return card("🏥 Hospitals & Clinics", window.hvTable(["Name", "Location", "Type", "Status"], d.hospitals.map(function (x) { return [E(x.name), E(x.location), E(x.type), hvPill(x.status)]; })) + form(inp("ahName", "Hospital name") + inp("ahLoc", "Location") + inp("ahType", "Type"), "+ Add hospital", "hvAddHospital()")); },
+      pharmacies: async function () { var d = await hvApi("/api/pharmacies"); return card("🏪 Pharmacies", window.hvTable(["ID", "Name", "Owner", "Phone", "Address"], d.pharmacies.map(function (x) { return [x.id, E(x.name), E(x.owner_name), E(x.phone), E(x.address)]; }))); },
+      medicines: async function () { var d = await hvApi("/api/medicines/all"); return card("💊 Medicine inventory (all pharmacies)", window.hvTable(["Medicine", "Pharmacy", "Qty", "Status", "Updated"], d.medicines.map(function (m) { return [E(m.medicine_name), E(m.pharmacy_name), m.quantity, hvPill(m.available && m.quantity > 0 ? "Active" : "Cancelled").replace(/>[^<]*</, ">" + (m.available && m.quantity > 0 ? "In stock" : "Out of stock") + "<"), E((m.updated_at || "").replace("T", " "))]; }))); },
+      appts: async function () { var d = await hvApi("/api/appointments"); return card("📅 Appointments", apptRows(d.appointments, true) + empty(d.appointments, "No appointments yet.")); },
+      consults: async function () { var d = await hvApi("/api/appointments"); var c = d.appointments.filter(function (a) { return a.status === "Confirmed"; }); return card("🎥 Consultations (confirmed appointments)", apptRows(c) + empty(c, "No confirmed consultations yet.")); },
+      records: async function () { var d = await hvApi("/api/records"); return card("📋 Health records", window.hvTable(["Patient", "Title", "Type", "Date"], d.records.map(function (r) { return [E(r.patient_name), E(r.title), E(r.record_type), E(r.date)]; })) + empty(d.records, "No records yet.")); },
+      schemes: async function () { var d = await hvApi("/api/schemes"); return card("🎁 Schemes & Benefits", window.hvTable(["Scheme", "Description", "Eligibility"], d.schemes.map(function (x) { return [E(x.name), E(x.description), E(x.eligibility)]; })) + form(inp("scName", "Scheme name") + inp("scDesc", "Description") + inp("scElig", "Eligibility"), "+ Add scheme", "dashAddScheme()")); },
+      notifs: async function () { var d = await hvApi("/api/notifications"); return card("🔔 Notifications", window.hvTable(["Title", "Type", "Date", "Status"], d.notifications.map(function (x) { return [E(x.title), hvPill(x.type), E(x.date), hvPill(x.status)]; })) + form(inp("anTitle", "Title") + inp("anMsg", "Message"), "+ Send", "hvAddNotification()")); },
+      reports: async function () { var o = await hvApi("/api/overview"), a = await hvApi("/api/appointments"), u = await hvApi("/api/users"); return card("📊 Platform totals", bars({ Users: o.users, Doctors: o.doctors, Hospitals: o.hospitals, Pharmacies: o.pharmacies, Appointments: o.appointments, Orders: o.orders })) + card("Appointments by status", bars(count(a.appointments, "status"))) + card("Users by role", bars(count(u.users, "role"))) + card("Sales", "<p>Total sales (orders not cancelled): <b>₹" + (o.sales || 0) + "</b></p>"); },
+      settings: async function () { var sm = await hvApi("/api/admin/sms"); var ok = sm.provider !== "demo"; return profCard() + pwCard + card("📱 SMS", '<p class="note">Provider: <b>' + E(sm.provider) + "</b>" + (ok ? "" : " (not configured: messages are only printed in the server terminal). Set FAST2SMS_API_KEY on the host.") + "</p>" + form(inp("smsTo", "Phone number to test (10 digits)", "tel"), "Send test SMS", "dashSmsTest()") + '<p id="smsOut" class="note" style="display:none"></p>' + window.hvTable(["To", "Message", "Result", "When"], sm.log.map(function (x) { return [E(x.to_number), E(x.text), hvPill(x.status === "sent" ? "Active" : x.status === "demo" ? "Pending" : "Cancelled").replace(/>[^<]*</, ">" + E(x.status) + "<") + " " + E(x.detail), E((x.created_at || "").replace("T", " "))]; })) + empty(sm.log, "No SMS attempts yet.")); },
+      support: supportSec
+    },
+    patient: {
+      book: async function () { var d = await hvApi("/api/doctors"), a = await hvApi("/api/appointments"); return card("📅 Book an appointment", '<div class="pharmacy-box"><select id="bkDoctor">' + d.doctors.map(function (x) { return '<option value="' + E(x.name) + "|" + E(x.hospital) + '">' + E(x.name) + " — " + E(x.specialty) + " (" + E(x.hospital) + ")</option>"; }).join("") + '</select><input id="bkDate" type="date"><input id="bkTime" placeholder="Time e.g. 10:30 AM"><input id="bkReason" placeholder="Reason"><button class="primary" onclick="dashBook()">Book</button></div><p id="bkResult" class="note" style="display:none"></p>') + card("📋 My appointments", apptRows(a.appointments) + empty(a.appointments, "You have no appointments yet.")); },
+      records: async function () { var d = await hvApi("/api/records"); return card("🗂️ My health records", window.hvTable(["Title", "Type", "Date"], d.records.map(function (r) { return [E(r.title), E(r.record_type), E(r.date)]; })) + empty(d.records, "No records yet.") + form(inp("rcTitle", "Record title") + inp("rcType", "Type (Allergy, Vaccination...)"), "+ Add record", "hvAddRecord()")); },
+      messages: async function () { var d = await hvApi("/api/notifications"); return card("✉️ Messages & alerts", window.hvTable(["Title", "Message", "Date"], d.notifications.map(function (x) { return [E(x.title), E(x.message), E(x.date)]; })) + empty(d.notifications, "No messages.")); },
+      profile: async function () { return profCard(); },
+      settings: async function () { return pwCard; },
+      support: supportSec
+    },
+    hospital: {
+      appts: async function () { var d = await hvApi("/api/appointments"); return card("📅 Appointments", apptRows(d.appointments, true) + empty(d.appointments, "No appointments yet.")); },
+      doctors: async function () { var d = await hvApi("/api/doctors"); return card("👨‍⚕️ Our doctors", window.hvTable(["Name", "Specialty", "Hospital", "Status"], d.doctors.map(function (x) { return [E(x.name), E(x.specialty), E(x.hospital), hvPill(x.status)]; })) + form(inp("hdName", "Dr. Name") + inp("hdSpec", "Specialty"), "+ Add doctor", "dashHospAddDoctor()")); },
+      patients: async function () { var d = await hvApi("/api/appointments"), m = {}; d.appointments.forEach(function (a) { var p = m[a.patient_name] || (m[a.patient_name] = { n: 0, last: "", s: "" }); p.n++; if ((a.date || "") >= p.last) { p.last = a.date || ""; p.s = a.status; } }); var k = Object.keys(m); return card("👥 Patients", window.hvTable(["Patient", "Visits", "Last visit", "Latest status"], k.map(function (n) { return [E(n), m[n].n, E(m[n].last), hvPill(m[n].s)]; })) + empty(k, "No patients yet.")); },
+      profile: async function () { var h = await hvApi("/api/hospitals"), u = window.HV_USER || {}, x = h.hospitals.filter(function (r) { return (r.name || "").toLowerCase() === (u.org_name || u.name || "").toLowerCase(); })[0] || {}; return card("🏥 Hospital profile", '<div class="kv"><b>Name</b><span>' + E(x.name || u.org_name) + '</span></div><div class="kv"><b>Location</b><span>' + E(x.location || "Not set") + '</span></div><div class="kv"><b>Type</b><span>' + E(x.type || "-") + '</span></div><div class="kv"><b>Email</b><span>' + E(u.email) + '</span></div><div class="kv"><b>Phone</b><span>' + E(u.phone || "-") + "</span></div>") + profCard(); },
+      reports: async function () { var a = await hvApi("/api/appointments"), d = await hvApi("/api/doctors"); return card("📊 Appointments by status", bars(count(a.appointments, "status"))) + card("Summary", "<p>Total appointments: <b>" + a.appointments.length + "</b> · Doctors: <b>" + d.doctors.length + "</b></p>"); },
+      messages: async function () { var d = await hvApi("/api/notifications"); return card("✉️ Messages & alerts", window.hvTable(["Title", "Message", "Date"], d.notifications.map(function (x) { return [E(x.title), E(x.message), E(x.date)]; })) + empty(d.notifications, "No messages.")); },
+      settings: async function () { return pwCard; },
+      support: supportSec
+    }
+  };
+  var PAGE = { admin: "#sp-admin", patient: "#sp-patient", hospital: "#sp-hospital" };
+  var KEYS = {
+    admin: { dashboard: "dash", users: "users", doctors: "doctors", "hospitals & clinics": "hospitals", pharmacies: "pharmacies", medicines: "medicines", appointments: "appts", consultations: "consults", "health records": "records", "schemes & benefits": "schemes", notifications: "notifs", "reports & analytics": "reports", settings: "settings", support: "support" },
+    patient: { dashboard: "dash", "book appointment": "book", "health records": "records", messages: "messages", profile: "profile", settings: "settings", support: "support" },
+    hospital: { dashboard: "dash", appointments: "appts", doctors: "doctors", patients: "patients", "hospital profile": "profile", reports: "reports", messages: "messages", settings: "settings", support: "support" }
+  };
+  var orig = { admin: window.loadAdminLive, patient: window.loadPatientLive, hospital: window.loadHospitalLive };
+  async function render(role) {
+    var sec = cur[role], m = main[role], b = box[role];
+    if (sec === "dash") { m.classList.remove("sec-mode"); b.innerHTML = ""; if (role === "admin") { liveify(); return Promise.resolve(orig.admin()).then(function () { var cs = document.querySelectorAll("#liveAdmin .dstats .dstat"); for (var i = 0; i < 4 && i < cs.length; i++) cs[i].remove(); }); } return orig[role](); }
+    var lv = document.getElementById({ admin: "liveAdmin", patient: "livePatient", hospital: "liveHospital" }[role]); if (lv) lv.innerHTML = ""; /* avoid duplicate form ids */
+    if ((sec === "notifs" || sec === "messages") && (window.HV_USER || {}).id) { localStorage.setItem("hvRead_" + HV_USER.id, window._maxNotif || 0); document.querySelectorAll(".dbell i").forEach(function (i) { i.style.display = "none"; }); }
+    m.classList.add("sec-mode"); b.innerHTML = '<div class="dcard">Loading…</div>';
+    try { b.innerHTML = await SEC[role][sec](); } catch (e) { b.innerHTML = '<div class="dcard">❌ ' + E(e.message) + "</div>"; }
+  }
+  window.loadAdminLive = function () { return render("admin"); };
+  window.loadPatientLive = function () { return render("patient"); };
+  window.loadHospitalLive = function () { return render("hospital"); };
+  function wire(role) {
+    var page = $(PAGE[role]); if (!page) return;
+    var side = $(".dside", page); main[role] = side.nextElementSibling;
+    box[role] = document.createElement("div"); box[role].className = "sec-box"; main[role].insertBefore(box[role], main[role].firstChild);
+    if (role !== "admin" && !side.querySelector("[data-sup]")) { var all = side.querySelectorAll("a"), lo = all[all.length - 1], sa = document.createElement("a"); sa.setAttribute("data-sup", "1"); sa.textContent = "🎧 Support"; lo.parentNode.insertBefore(sa, lo); }
+    side.querySelectorAll("a").forEach(function (a) {
+      var t = a.textContent.replace(/[^a-zA-Z& ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+      var key = KEYS[role][t];
+      if (!key) {
+        if (role === "patient" && t === "find pharmacies") a.onclick = function () { showPage("nearby"); setTimeout(function () { var b = $('.ftabs button[data-t="pharmacy"]'); if (b) b.click(); }, 80); };
+        return;
+      }
+      if (key === "notifs" || key === "messages") { a.setAttribute("data-nb", "1"); a.querySelectorAll("i").forEach(function (x) { x.remove(); }); }
+      a.onclick = function () { side.querySelectorAll("a").forEach(function (x) { x.classList.remove("on"); }); a.classList.add("on"); cur[role] = key; render(role); window.scrollTo(0, 0); };
+    });
+  }
+
+  /* replace the mock-up sample numbers on the admin dashboard with real data */
+  var agoT = function (t) { var x = (Date.now() - new Date(t)) / 1e3; return x < 60 ? "just now" : x < 3600 ? Math.floor(x / 60) + "m ago" : x < 86400 ? Math.floor(x / 3600) + "h ago" : Math.floor(x / 86400) + "d ago"; };
+  async function liveify() {
+    var m = main.admin; if (!m) return;
+    try {
+      var ov = await hvApi("/api/overview"), us = (await hvApi("/api/users")).users, ap = (await hvApi("/api/appointments")).appointments, dc = (await hvApi("/api/doctors")).doctors, ho = (await hvApi("/api/hospitals")).hospitals, ph = (await hvApi("/api/pharmacies")).pharmacies;
+      var top = m.querySelector(":scope > .dstats");
+      if (top) { var v = [ov.users, ov.doctors, ov.hospitals, ov.appointments]; top.querySelectorAll(".dstat").forEach(function (c, i) { c.querySelector("b").textContent = v[i]; var up = c.querySelector(".up"); if (up) up.remove(); }); }
+      var wk = Date.now() - 7 * 864e5, rc = function (a) { return a.filter(function (x) { return new Date(x.created_at) >= wk; }).length; };
+      var g = m.querySelector(":scope > .dgrid3");
+      if (g) {
+        var t = g.querySelector("table");
+        if (t) t.innerHTML = "<tr><th>#</th><th>Patient</th><th>Doctor</th><th>Date &amp; Time</th><th>Status</th></tr>" + (ap.slice(0, 5).map(function (a) { return "<tr><td>#AP" + String(a.id).padStart(4, "0") + "</td><td>" + E(a.patient_name) + "</td><td>" + E(a.doctor_name) + "</td><td>" + E(a.date) + "<br>" + E(a.time || "") + "</td><td>" + hvPill(a.status) + "</td></tr>"; }).join("") || '<tr><td colspan="5">No appointments yet.</td></tr>');
+        var cnt = [rc(us), rc(dc), rc(ho), rc(ph)]; g.querySelectorAll(".regrow b").forEach(function (x, i) { x.textContent = "+" + cnt[i]; });
+        g.querySelectorAll(".regrow .spark").forEach(function (x) { x.remove(); });
+        var card2 = g.querySelectorAll(":scope > .dcard")[1];
+        if (card2) {
+          card2.querySelectorAll(".actrow").forEach(function (x) { x.remove(); });
+          var items = [].concat(us.map(function (u) { return { t: "New user registered", s: u.name, at: u.created_at, i: "👤" }; }), ap.map(function (a) { return { t: "New appointment booked", s: a.patient_name + " with " + a.doctor_name, at: a.created_at, i: "📅" }; }), dc.map(function (d) { return { t: "Doctor added", s: d.name, at: d.created_at, i: "👨‍⚕️" }; }), ho.map(function (h) { return { t: "Hospital registered", s: h.name, at: h.created_at, i: "🏥" }; }), ph.map(function (x) { return { t: "Pharmacy added", s: x.name, at: x.created_at, i: "🏪" }; })).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).slice(0, 4);
+          card2.insertAdjacentHTML("beforeend", items.map(function (x) { return '<div class="actrow"><div class="aic" style="background:#e7f6ee">' + x.i + "</div><div><b>" + E(x.t) + "</b><small>" + E(x.s) + "</small></div><time>" + agoT(x.at) + "</time></div>"; }).join("") || '<p class="csub">No activity yet.</p>');
+        }
+      }
+      var act = us.length ? Math.round(us.filter(function (u) { return u.status === "Active"; }).length * 100 / us.length) : 0;
+      var dn = m.querySelector(".donut"); if (dn) { dn.style.background = "conic-gradient(#16a06b 0 " + act + "%, #e4e7ec " + act + "% 100%)"; dn.querySelector("b").textContent = act + "%"; }
+      var fl = m.querySelectorAll('[style*="float:right"]'); if (fl[0]) fl[0].textContent = act + "%"; if (fl[1]) fl[1].textContent = (100 - act) + "%";
+      var lt = m.querySelector(":scope > .dcard table");
+      if (lt) lt.innerHTML = "<tr><th>Name</th><th>Email</th><th>Role</th><th>Registered On</th></tr>" + (us.slice(0, 5).map(function (u) { return "<tr><td>" + E(u.name) + "</td><td>" + E(u.email) + "</td><td>" + hvPill(u.role) + "</td><td>" + E((u.created_at || "").slice(0, 10)) + "</td></tr>"; }).join("") || '<tr><td colspan="4">No users yet.</td></tr>');
+    } catch (e) { /* not logged in yet */ }
+  }
+  function openSec(role, key) { var side = $(".dside", $(PAGE[role])); cur[role] = key; side.querySelectorAll("a").forEach(function (a) { a.classList.toggle("on", KEYS[role][a.textContent.replace(/[^a-zA-Z& ]/g, "").replace(/\s+/g, " ").trim().toLowerCase()] === key); }); render(role); window.scrollTo(0, 0); }
+  (function wireExtras() {
+    var pg = $("#sp-admin"); if (!pg) return;
+    pg.querySelectorAll(".qa").forEach(function (q) { var t = q.textContent; q.onclick = function () { openSec("admin", /Appointments/.test(t) ? "appts" : /Doctor/.test(t) ? "doctors" : /Pharmacy/.test(t) ? "pharmacies" : "hospitals"); }; });
+    pg.querySelectorAll(".viewall").forEach(function (v) { var h = v.parentNode.textContent; v.style.cursor = "pointer"; v.onclick = function () { openSec("admin", /Appointments/.test(h) ? "appts" : /Activity/.test(h) ? "reports" : "users"); }; });
+    var bell = $(".dbell", pg); if (bell) bell.onclick = function () { openSec("admin", "notifs"); };
+  })();
+  window.dashBook = window.hvBook = async function () { try { var parts = bkDoctor.value.split("|"); var d = await hvApi("/api/appointments", { method: "POST", body: JSON.stringify({ doctor_name: parts[0], hospital: parts[1] || "", date: bkDate.value, time: bkTime.value, reason: bkReason.value }) }); await window.loadPatientLive(); dashFlash("bkResult", d.message, 1); } catch (e) { dashFlash("bkResult", e.message); } };
+  window.hvOrder = async function () { try { var d = await hvApi("/api/orders", { method: "POST", body: JSON.stringify({ medicine: odMed.value, pharmacy_id: parseInt(odPharmacy.value), quantity: odQty.value || "1 Strip" }) }); await window.loadPatientLive(); var r = document.getElementById("odResult"); if (r) { r.style.display = "block"; r.textContent = "✅ " + d.message; } } catch (e) { var r2 = document.getElementById("odResult"); if (r2) { r2.style.display = "block"; r2.textContent = "❌ " + e.message; } } };
+  var oldDoLogin = window.doLogin; if (oldDoLogin) window.doLogin = async function () { var r = await oldDoLogin.apply(this, arguments); setTimeout(window.pollNotifs, 500); return r; };
+  window.dashSmsTest = async function () { try { var d = await hvApi("/api/admin/sms/test", { method: "POST", body: JSON.stringify({ to: smsTo.value }) }); await render("admin"); dashFlash("smsOut", d.message, d.success); } catch (e) { dashFlash("smsOut", e.message); } };
+  window.dashSendSupport = async function () { try { var d = await hvApi("/api/support", { method: "POST", body: JSON.stringify({ subject: spSubject.value, message: spMsg.value }) }); await render(HV_USER.role); dashFlash("spOut", d.message, 1); } catch (e) { dashFlash("spOut", e.message); } };
+  window.dashResolve = async function (id) { try { await hvApi("/api/support/" + id + "/resolve", { method: "PATCH" }); render("admin"); } catch (e) { alert(e.message); } };
+  /* live notifications: toast + bell badge + refresh when something new arrives */
+  var tbox = document.createElement("div"); tbox.id = "hvToasts"; document.body.appendChild(tbox);
+  function toast(n) { var t = document.createElement("div"); t.className = "hv-toast"; t.innerHTML = "<b>🔔 " + E(n.title) + "</b>" + E(n.message); tbox.appendChild(t); setTimeout(function () { t.remove(); }, 9000); }
+  window.pollNotifs = async function () {
+    var u = window.HV_USER; if (!u || !u.id) return;
+    try {
+      var d = await (await fetch("/api/notifications")).json(); if (!d.success) return;
+      var L = d.notifications, mx = L.length ? L[0].id : 0, kT = "hvToast_" + u.id, kR = "hvRead_" + u.id, seen = localStorage.getItem(kT);
+      window._maxNotif = mx;
+      if (seen === null) localStorage.setItem(kT, mx);
+      else {
+        var fresh = L.filter(function (n) { return n.id > +seen; }).reverse();
+        if (fresh.length) {
+          fresh.slice(-3).forEach(toast); localStorage.setItem(kT, mx);
+          var ae = document.activeElement, typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName);
+          if (!typing) { if (cur[u.role] !== undefined) render(u.role); else if (u.role === "pharmacy" && window.loadPharmacyLive) window.loadPharmacyLive(); }
+        }
+      }
+      var un = L.filter(function (n) { return n.id > (+localStorage.getItem(kR) || 0); }).length;
+      document.querySelectorAll(".dbell i").forEach(function (i) { i.textContent = un; i.style.display = un ? "" : "none"; });
+      document.querySelectorAll("[data-nb]").forEach(function (a) { var b = a.querySelector(".nbadge"); if (!b) { b = document.createElement("span"); b.className = "nbadge"; b.style.cssText = "float:right;background:#e5484d;color:#fff;border-radius:10px;padding:0 7px;font-size:11px"; a.appendChild(b); } b.textContent = un; b.style.display = un ? "" : "none"; });
+    } catch (e) { /* offline */ }
+  };
+  setInterval(window.pollNotifs, 12000); setTimeout(window.pollNotifs, 1500);
+  if (location.protocol === "file:") { var bn = document.createElement("div"); bn.className = "hv-banner"; bn.textContent = "You opened this file directly. Run  python app.py  and open http://127.0.0.1:5000 instead."; document.body.prepend(bn); }
+  window.dashFlash = function (id, msg, ok) { var n = document.getElementById(id); if (n) { n.style.display = "block"; n.textContent = (ok ? "✅ " : "❌ ") + msg; } };
+  window.dashAddScheme = async function () { try { await hvApi("/api/schemes", { method: "POST", body: JSON.stringify({ name: scName.value, description: scDesc.value, eligibility: scElig.value }) }); render("admin"); } catch (e) { alert(e.message); } };
+  window.dashHospAddDoctor = async function () { try { await hvApi("/api/doctors", { method: "POST", body: JSON.stringify({ name: hdName.value, specialty: hdSpec.value, hospital: (HV_USER && HV_USER.org_name) || "" }) }); render("hospital"); } catch (e) { alert(e.message); } };
+  window.dashChangePw = async function () { try { var d = await hvApi("/api/auth/change-password", { method: "POST", body: JSON.stringify({ old_password: cpOld.value, new_password: cpNew.value }) }); dashFlash("cpMsg", d.message, 1); cpOld.value = cpNew.value = ""; } catch (e) { dashFlash("cpMsg", e.message); } };
+  window.dashSaveProfile = async function () { try { var d = await hvApi("/api/auth/profile", { method: "POST", body: JSON.stringify({ name: pfName.value, phone: pfPhone.value }) }); window.HV_USER = d.user; localStorage.setItem("healviaUser", JSON.stringify(d.user)); hvSyncNav(); dashFlash("pfMsg", "Profile saved.", 1); } catch (e) { dashFlash("pfMsg", e.message); } };
+  var oldShow = window.showPage;
+  window.showPage = function (p) { oldShow(p); if (cur[p] && p !== "nearby") { /* logging in again resets to the main dashboard view */ } };
+  ["admin", "patient", "hospital"].forEach(wire);
+  /* reset to the dashboard view after logout / role change */
+  var oldLogout = window.hvLogout;
+  window.hvLogout = async function () { ["admin", "patient", "hospital"].forEach(function (r) { cur[r] = "dash"; if (main[r]) main[r].classList.remove("sec-mode"); box[r].innerHTML = ""; var s = $(".dside", $(PAGE[r])); s.querySelectorAll("a").forEach(function (x, i) { x.classList.toggle("on", i === 0); }); }); return oldLogout(); };
+
+  /* ---------- MAPS: works without GPS, and survives a blocked CDN ---------- */
+  if (!window.L) { var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(l); var sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"; document.head.appendChild(sc); }
+  var st = document.getElementById("locationStatus");
+  if (st) {
+    var row = document.createElement("div"); row.className = "mapfind";
+    row.innerHTML = '<input id="placeQ" placeholder="No GPS? Type your town or area (e.g. Hassan)"><button class="secondary" onclick="searchPlace()">🔎 Search this place</button>';
+    st.parentNode.insertBefore(row, st);
+    document.getElementById("placeQ").addEventListener("keydown", function (e) { if (e.key === "Enter") searchPlace(); });
+  }
+  window.searchPlace = async function () {
+    var q = document.getElementById("placeQ").value.trim(), s = document.getElementById("locationStatus");
+    if (!q) return;
+    s.textContent = "🔎 Searching for " + q + "…";
+    try {
+      var r = await fetch("/api/geocode?q=" + encodeURIComponent(q)), d = await r.json();
+      if (!d.success) throw new Error(d.message);
+      initializeHealthcareMap(d.lat, d.lng); window.userPos = [d.lat, d.lng];
+      s.textContent = "📍 Showing places near " + d.name.split(",").slice(0, 2).join(",");
+      loadNearbyHealthcare(d.lat, d.lng);
+    } catch (e) { s.textContent = "⚠️ " + e.message; }
+  };
+  window.reportClosed = async function (i) {
+    var it = nearbyItems[i]; if (!it || !it.key) return;
+    if (!confirm('Report "' + it.name + '" as permanently closed?')) return;
+    try { var r = await fetch("/api/facility/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: it.key, name: it.name }) }), d = await r.json(); alert(d.message); } catch (e) { alert("Could not send the report. Try again."); }
+  };
+  /* hide one-click demo logins unless the server is in demo mode */
+  fetch("/api/config").then(function (r) { return r.json(); }).then(function (c) { if (!c.demo) document.querySelectorAll(".qa").forEach(function (x) { x.style.display = "none"; }); }).catch(function () {});
+})();
