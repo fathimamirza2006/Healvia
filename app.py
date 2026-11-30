@@ -4,17 +4,21 @@ import sqlite3
 from datetime import datetime
 import math
 import os
+import re
 import tempfile
 
 from dotenv import load_dotenv
-from google import genai
+try:
+    from google import genai
+except ImportError:
+    genai = None
 load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 gemini_client = None
 
-if GEMINI_API_KEY:
+if GEMINI_API_KEY and genai is not None:
     gemini_client = genai.Client(
         api_key=GEMINI_API_KEY
     )
@@ -129,9 +133,22 @@ def home():
     return render_template("index.html")
 
 
+
 # ==================================================
 # AI TRIAGE API
 # ==================================================
+
+_NEG = r"(?:no|not|never|without|denies|denied|neither|nor|free of|none of|don['’]t have|do not have|doesn['’]t have|does not have|haven['’]t had|have not had|hasn['’]t had|have not had|nahi|nahin|नहीं|नही|ಇಲ್ಲ|இல்லை|లేదు|नाही)"
+_STOP = r"(?=\s+(?:and|but|however|although|except|with|while)\b|[,.;!?\n]|$)"
+_NEG_SCOPE = re.compile(r"(?<!\w)" + _NEG + r"(?!\w)(?:\s+[\w'’-]+){0,7}?" + _STOP, re.I)
+_NEG_SHORT = re.compile(r"(?<!\w)" + _NEG + r"(?!\w)(?:\s+[\w'’-]+){1,3}", re.I)
+
+
+def strip_negated(text):
+    """Remove phrases that the person says they do not have."""
+    text = _NEG_SCOPE.sub(" ", text or "")
+    return _NEG_SHORT.sub(" ", text)
+
 
 @app.route("/api/triage", methods=["POST"])
 def triage():
@@ -163,7 +180,7 @@ def triage():
     combined_text = " ".join(symptoms)
 
     if details:
-        combined_text += " " + details
+        combined_text += " " + strip_negated(details.lower())
 
     text = combined_text.lower()
 

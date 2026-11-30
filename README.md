@@ -13,8 +13,19 @@ python app.py
 Open http://127.0.0.1:5000 — the database (`ruralcare.db`) is created and
 seeded automatically on first run. No setup needed.
 
-Optional: copy `.env.example` values — `GEMINI_API_KEY` enables voice
-transcription; without it, everything else still works.
+Optional: copy `.env.example` to `.env`. Online browsers use browser speech
+recognition for live dictation. The multilingual Whisper Base model is bundled
+with the app (about 80 MB) and automatically cached from the app server on a
+device's first visit. Offline transcription then runs on that device in short
+audio segments, without sending voice recordings to a server. It uses
+beam-search decoding for better recognition, which can take longer than online
+speech recognition.
+The app and non-voice features still need their usual network access.
+
+The bundled ONNX model is
+[onnx-community/whisper-base](https://huggingface.co/onnx-community/whisper-base/tree/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c),
+pinned to that revision. Its model card declares the Apache-2.0 license; see
+the [license text](https://www.apache.org/licenses/LICENSE-2.0).
 
 ## Demo logins (one-click buttons are also on the Login page)
 | Role | Email | Password | What they can do |
@@ -66,4 +77,15 @@ admin@example.com / admin123, patient@example.com / patient123, hospital@example
 - **SMS gateway (outgoing)**: set `FAST2SMS_API_KEY` (India, Quick SMS route, needs wallet credit) and open Admin > Settings > *Send test SMS* to check it; every attempt is logged there with its result. Hospitals and patients must save their real phone number in Profile to receive SMS. Alternatively set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` to send real SMS. For inbound SMS, set your Twilio number's webhook to `https://YOUR-SITE/api/sms/incoming`. People can then text symptoms for urgency guidance, or `MED paracetamol` to find a pharmacy. In India, commercial SMS needs DLT registration; a Twilio trial account can only message verified numbers.
 
 ## Opening the page outside Flask ("external preview" / Live Server)
-Run `python app.py` first. A page opened from VS Code Live Server (any localhost port) now sends its API calls to http://127.0.0.1:5000 automatically. Opening the HTML file by double-click (`file://`) cannot work: use http://127.0.0.1:5000.
+Run `python app.py` and open http://127.0.0.1:5000 in Chrome or Edge. This serves the complete app, including login, maps and API routes, from one origin. VS Code Live Server on `localhost` can also connect to the Flask API; do not open the HTML file directly with `file://`.
+
+## Building the offline voice runtime
+The browser-side speech runtime and WebAssembly engine are served from `static/vendor/`. After changing `src/offline-voice-engine.js`, rebuild them with:
+```bash
+npm install
+npm run build:offline-voice
+```
+The speech model weights are bundled under `static/models/` and automatically
+cached per browser/device on the first visit. Transformers.js is configured to
+load only these local model files; the generated runtime does not include the
+weights.

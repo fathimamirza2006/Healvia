@@ -1,6 +1,7 @@
 .venv/
 venv/
 myvenv/
+node_modules/
 __pycache__/
 *.pyc
 *.bak

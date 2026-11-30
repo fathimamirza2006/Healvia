@@ -8,7 +8,7 @@
     (function () {
         var served = (document.querySelector('meta[name="healvia-served"]') || {}).content === "yes";
         var host = location.hostname === "localhost" ? "localhost" : "127.0.0.1";
-        var base = localStorage.getItem("healviaApi") || (served ? "" : "http://" + host + ":5000");
+        var base = served ? "" : "http://" + host + ":5000";
         window.HEALVIA_API = base; window.HEALVIA_SERVED = served;
         if (!base) return;
         var f = window.fetch;
@@ -599,43 +599,91 @@
             font-size: 13px
         }
 
-        .voice-live-dot {
-            width: 9px;
-            height: 9px;
+        .voice-mic-indicator {
+            position: relative;
+            display: grid;
+            place-items: center;
+            width: 64px;
+            height: 64px;
+            margin: 12px auto;
+            border: 1px solid #dcebe3;
             border-radius: 50%;
-            background: #df4b43;
-            animation: voicePulse 1.3s infinite
+            background: #fff;
+            color: var(--green);
+            isolation: isolate;
+            transition: box-shadow .2s ease, transform .2s ease
         }
 
-        @keyframes voicePulse {
-            0% {
-                box-shadow: 0 0 0 0 rgba(223, 75, 67, .45)
-            }
+        .voice-mic-indicator::before,
+        .voice-mic-indicator::after {
+            position: absolute;
+            content: "";
+            border-radius: 50%;
+            pointer-events: none
+        }
 
-            70% {
-                box-shadow: 0 0 0 9px rgba(223, 75, 67, 0)
-            }
+        .voice-mic-indicator::before {
+            z-index: -2;
+            inset: -4px;
+            background: conic-gradient(#ff4f91, #ff9f43, #f7d046, #34d399, #6c63ff, #ff4f91);
+            opacity: 0;
+            transition: opacity .2s ease
+        }
 
-            100% {
-                box-shadow: 0 0 0 0 rgba(223, 75, 67, 0)
+        .voice-mic-indicator::after {
+            z-index: -1;
+            inset: 1px;
+            background: #fff
+        }
+
+        .voice-mic-icon {
+            width: 32px;
+            height: 32px
+        }
+
+        .voice-mic-icon .mic-capsule {
+            fill: currentColor;
+            transition: fill .2s ease
+        }
+
+        .voice-mic-icon .mic-stand {
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 2;
+            transition: stroke .2s ease
+        }
+
+        .voice-visualizer.active .voice-mic-indicator {
+            transform: scale(1.04);
+            box-shadow: 0 0 22px 3px #a78bfa55;
+            animation: voiceMicPulse 1.4s ease-in-out infinite
+        }
+
+        .voice-visualizer.active .voice-mic-indicator::before {
+            opacity: 1;
+            animation: voiceMicRainbow 2.4s linear infinite
+        }
+
+        .voice-visualizer.active .voice-mic-icon .mic-capsule {
+            fill: url(#voiceMicRainbowGradient)
+        }
+
+        .voice-visualizer.active .voice-mic-icon .mic-stand {
+            stroke: url(#voiceMicRainbowGradient)
+        }
+
+        @keyframes voiceMicPulse {
+            50% {
+                box-shadow: 0 0 28px 7px #a78bfa80
             }
         }
 
-        .frequency-bars {
-            height: 58px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-            margin-top: 10px
-        }
-
-        .frequency-bars span {
-            width: 4px;
-            height: 8px;
-            border-radius: 10px;
-            background: var(--green);
-            transition: height .08s ease
+        @keyframes voiceMicRainbow {
+            to {
+                transform: rotate(360deg)
+            }
         }
 
         .voice-stop-button {
@@ -1644,12 +1692,24 @@
                 <div class="button-row"><button class="secondary" onclick="startVoice()">🎙️ Speak
                         Symptoms</button><button class="primary" onclick="checkSeverity()">✨ Check Severity</button>
                 </div>
+                <small id="offlineVoiceSetupStatus" role="status" aria-live="polite">Offline voice is included and will be cached automatically on first visit.</small>
                 <div id="voiceVisualizer" class="voice-visualizer">
-                    <div class="voice-status-row"><span class="voice-live-dot"></span><span id="voiceStatusText">🎙️
-                            Listening... Speak now</span></div>
-                    <div id="frequencyBars" class="frequency-bars">
-                        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                    </div><button type="button" class="voice-stop-button" onclick="stopVoice()">✕ Stop
+                    <div class="voice-mic-indicator" aria-hidden="true">
+                        <svg class="voice-mic-icon" viewBox="0 0 24 24">
+                            <defs>
+                                <linearGradient id="voiceMicRainbowGradient" x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0" stop-color="#ff4f91" />
+                                    <stop offset=".35" stop-color="#ff9f43" />
+                                    <stop offset=".65" stop-color="#34d399" />
+                                    <stop offset="1" stop-color="#6c63ff" />
+                                </linearGradient>
+                            </defs>
+                            <rect class="mic-capsule" x="9" y="2" width="6" height="12" rx="3" />
+                            <path class="mic-stand" d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8" />
+                        </svg>
+                    </div>
+                    <div class="voice-status-row"><span id="voiceStatusText">🎙️ Listening... Speak now</span></div>
+                    <button type="button" class="voice-stop-button" onclick="stopVoice()">✕ Stop
                         Listening</button>
                 </div>
                 <div class="result" id="result">
@@ -3858,25 +3918,343 @@
         let activeRecognition = null;
 
         let voiceStream = null;
-        let voiceAudioContext = null;
-        let voiceAnalyser = null;
-        let voiceAnimationFrame = null;
 
         let voiceManuallyStopped = false;
+        let offlineVoiceSession = null;
+        let offlineVoiceStartCancelled = false;
+        let offlineVoiceStarting = false;
+        let offlineVoiceEngineLoading = null;
+        let offlineVoicePreparation = null;
 
+        const offlineVoiceLanguages = {
+            English: "english",
+            Hindi: "hindi",
+            Kannada: "kannada",
+            Marathi: "marathi",
+            Tamil: "tamil",
+            Telugu: "telugu"
+        };
+
+        function setOfflineVoiceStatus(message, listening) {
+            const visualizer =
+                document.getElementById("voiceVisualizer");
+            const statusText =
+                document.getElementById("voiceStatusText");
+            const button =
+                document.querySelector('button[onclick="startVoice()"]');
+            if (visualizer) visualizer.classList.toggle("active", Boolean(listening));
+            if (statusText) statusText.textContent = message;
+            if (button && !offlineVoiceStarting) {
+                button.textContent = listening
+                    ? "🔴 Listening offline... stop when finished"
+                    : "🎙️ Speak Symptoms";
+            }
+        }
+
+        function modelProgressText(progress) {
+            if (progress && progress.status === "progress" && progress.file) {
+                const percent = Number.isFinite(progress.progress)
+                    ? " " + Math.round(progress.progress) + "%"
+                    : "";
+                return "Loading offline voice model: " + progress.file + percent;
+            }
+            if (progress && progress.status === "done" && progress.file) {
+                return "Offline model ready.";
+            }
+            return "Preparing offline voice model...";
+        }
+
+        function setOfflineVoiceSetupStatus(message) {
+            const status = document.getElementById("offlineVoiceSetupStatus");
+            if (status) status.textContent = message;
+        }
+
+        function loadOfflineVoiceEngine() {
+            if (window.HealviaOfflineVoice) return Promise.resolve();
+            if (offlineVoiceEngineLoading) return offlineVoiceEngineLoading;
+            offlineVoiceEngineLoading = new Promise(function (resolve, reject) {
+                const script = document.createElement("script");
+                script.src = "/static/vendor/offline-voice-engine.js?v=4";
+                script.onload = resolve;
+                script.onerror = function () {
+                    offlineVoiceEngineLoading = null;
+                    reject(new Error("Offline voice engine failed to load."));
+                };
+                document.head.appendChild(script);
+            });
+            return offlineVoiceEngineLoading;
+        }
+
+        function prepareOfflineVoiceModel() {
+            if (offlineVoicePreparation) return offlineVoicePreparation;
+
+            offlineVoicePreparation = (async function () {
+                await loadOfflineVoiceEngine();
+                setOfflineVoiceSetupStatus("Caching bundled offline voice files for this device...");
+                await window.HealviaOfflineVoice.cacheModelFiles(function (progress) {
+                    if (progress.status === "progress") {
+                        const message = "Preparing offline voice files: "
+                            + progress.filesCompleted + " of " + progress.filesTotal + ".";
+                        setOfflineVoiceSetupStatus(message);
+                        if (activeRecognition) {
+                            setOfflineVoiceStatus("Listening online; " + message, true);
+                        }
+                    }
+                });
+                setOfflineVoiceSetupStatus("Offline voice is ready for this device.");
+                if (navigator.storage && navigator.storage.persist) {
+                    await navigator.storage.persist();
+                }
+            })().catch(function (error) {
+                offlineVoicePreparation = null;
+                throw error;
+            });
+            return offlineVoicePreparation;
+        }
+
+        function prepareOfflineVoiceBackupInBackground() {
+            prepareOfflineVoiceModel().catch(function (error) {
+                console.error("Could not cache the bundled offline voice model:", error);
+                setOfflineVoiceSetupStatus("Offline voice could not be cached. Tap Speak Symptoms to retry.");
+                if (activeRecognition) {
+                    setOfflineVoiceStatus("Listening online; offline voice could not be cached.", true);
+                }
+            });
+        }
+
+        function preloadOfflineVoiceFiles() {
+            prepareOfflineVoiceModel().catch(function (error) {
+                console.error("Could not cache the bundled offline voice model:", error);
+                setOfflineVoiceSetupStatus("Offline voice could not be cached. Tap Speak Symptoms to retry.");
+            });
+        }
+
+        function resampleTo16k(audio, sourceRate) {
+            if (sourceRate === 16000) return audio;
+            const outputLength = Math.floor(audio.length * 16000 / sourceRate);
+            const output = new Float32Array(outputLength);
+            const ratio = sourceRate / 16000;
+            for (let i = 0; i < outputLength; i++) {
+                const position = i * ratio;
+                const before = Math.floor(position);
+                const after = Math.min(before + 1, audio.length - 1);
+                const fraction = position - before;
+                output[i] = audio[before] * (1 - fraction) + audio[after] * fraction;
+            }
+            return output;
+        }
+
+        function trimOfflineVoiceSilence(audio, sampleRate) {
+            const frameSize = Math.max(1, Math.round(sampleRate * 0.02));
+            const levels = [];
+            let peakRms = 0;
+
+            for (let start = 0; start < audio.length; start += frameSize) {
+                const end = Math.min(start + frameSize, audio.length);
+                let energy = 0;
+                for (let i = start; i < end; i++) {
+                    energy += audio[i] * audio[i];
+                }
+                const rms = Math.sqrt(energy / (end - start));
+                levels.push({ start: start, end: end, rms: rms });
+                peakRms = Math.max(peakRms, rms);
+            }
+
+            const threshold = Math.max(0.0025, peakRms * 0.12);
+            const firstVoiceFrame = levels.findIndex(function (frame) {
+                return frame.rms >= threshold;
+            });
+            if (firstVoiceFrame === -1) return null;
+
+            let lastVoiceFrame = levels.length - 1;
+            while (lastVoiceFrame > firstVoiceFrame && levels[lastVoiceFrame].rms < threshold) {
+                lastVoiceFrame--;
+            }
+
+            const padding = Math.round(sampleRate * 0.25);
+            const start = Math.max(0, levels[firstVoiceFrame].start - padding);
+            const end = Math.min(audio.length, levels[lastVoiceFrame].end + padding);
+            if (end - start < sampleRate * 0.12) return null;
+            return audio.slice(start, end);
+        }
+
+        function queueOfflineVoiceSegment(recording) {
+            if (!recording.pendingSamples) return recording.queue;
+            const sampleCount = recording.pendingSampleCount;
+            if (sampleCount < recording.sampleRate * 0.5) return recording.queue;
+
+            const samples = new Float32Array(sampleCount);
+            let offset = 0;
+            recording.pendingSamples.forEach(function (part) {
+                samples.set(part, offset);
+                offset += part.length;
+            });
+            recording.pendingSamples = [];
+            recording.pendingSampleCount = 0;
+            const audio = trimOfflineVoiceSilence(
+                resampleTo16k(samples, recording.sampleRate),
+                16000,
+            );
+            if (!audio) return recording.queue;
+
+            recording.queue = recording.queue.then(async function () {
+                if (recording.error) return;
+                setOfflineVoiceStatus("Transcribing locally... your audio stays on this device.", true);
+                const result = await window.HealviaOfflineVoice.transcribe(
+                    audio,
+                    offlineVoiceLanguages[recording.language] || "english",
+                );
+                const text = String(result.text || "").trim();
+                if (text) {
+                    recording.transcript = [recording.transcript, text].filter(Boolean).join(" ").trim();
+                    recording.textarea.value = recording.transcript;
+                    recording.textarea.dispatchEvent(new Event("input", { bubbles: true }));
+                }
+                if (!recording.stopped) {
+                    setOfflineVoiceStatus("Listening offline... words update as each audio segment is processed.", true);
+                }
+            }).catch(function (error) {
+                recording.error = error;
+                console.error("Offline transcription failed:", error);
+                setOfflineVoiceStatus("Offline transcription failed. Check this browser's storage and reload.", false);
+            });
+            return recording.queue;
+        }
+
+        async function startOfflineVoice(language, textarea) {
+            if (offlineVoiceSession || offlineVoiceStarting) return;
+
+            offlineVoiceStarting = true;
+            offlineVoiceStartCancelled = false;
+            const button =
+                document.querySelector('button[onclick="startVoice()"]');
+            if (button) {
+                button.disabled = true;
+                button.textContent = "⏳ Preparing offline voice...";
+            }
+            setOfflineVoiceStatus("Loading the on-device speech model. This may take a moment on first use.", false);
+
+            let stream;
+            let audioContext;
+            let modelReady = false;
+            try {
+                await prepareOfflineVoiceModel();
+                await window.HealviaOfflineVoice.loadTranscriber(function (progress) {
+                    if (activeRecognition) {
+                        setOfflineVoiceStatus("Listening online; " + modelProgressText(progress), true);
+                    } else {
+                        setOfflineVoiceStatus(modelProgressText(progress), false);
+                    }
+                });
+                modelReady = true;
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                await audioContext.resume();
+                if (offlineVoiceStartCancelled) {
+                    await audioContext.close();
+                    return;
+                }
+
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                if (offlineVoiceStartCancelled) {
+                    stream.getTracks().forEach(function (track) { track.stop(); });
+                    await audioContext.close();
+                    return;
+                }
+
+                const source = audioContext.createMediaStreamSource(stream);
+                const processor = audioContext.createScriptProcessor(4096, 1, 1);
+                const recording = {
+                    language: language,
+                    textarea: textarea,
+                    transcript: textarea.value.trim(),
+                    stream: stream,
+                    audioContext: audioContext,
+                    source: source,
+                    processor: processor,
+                    sampleRate: audioContext.sampleRate,
+                    pendingSamples: [],
+                    pendingSampleCount: 0,
+                    queue: Promise.resolve(),
+                    stopped: false,
+                    error: null
+                };
+                offlineVoiceSession = recording;
+                offlineVoiceStarting = false;
+                if (button) {
+                    button.disabled = false;
+                    button.textContent = "🔴 Listening offline... stop when finished";
+                }
+
+                processor.onaudioprocess = function (event) {
+                    const input = event.inputBuffer.getChannelData(0);
+                    const output = event.outputBuffer.getChannelData(0);
+                    output.fill(0);
+                    recording.pendingSamples.push(new Float32Array(input));
+                    recording.pendingSampleCount += input.length;
+                    if (recording.pendingSampleCount >= recording.sampleRate * 8) {
+                        queueOfflineVoiceSegment(recording);
+                    }
+                };
+                source.connect(processor);
+                processor.connect(audioContext.destination);
+                setOfflineVoiceStatus("Listening offline... words update as each audio segment is processed.", true);
+            } catch (error) {
+                console.error("Could not start offline voice:", error);
+                if (stream) stream.getTracks().forEach(function (track) { track.stop(); });
+                if (audioContext) await audioContext.close();
+                setOfflineVoiceStatus(
+                    !modelReady
+                        ? "Bundled offline voice is unavailable. Check the app files and retry."
+                        : "Offline voice could not start. Check microphone permission and try again.",
+                    false,
+                );
+            } finally {
+                offlineVoiceStarting = false;
+                if (button) {
+                    button.disabled = false;
+                    if (!offlineVoiceSession) {
+                        button.textContent = "🎙️ Speak Symptoms";
+                    }
+                }
+            }
+        }
+
+        async function stopOfflineVoice() {
+            const recording = offlineVoiceSession;
+            if (!recording) return;
+            offlineVoiceSession = null;
+            recording.stopped = true;
+            recording.processor.onaudioprocess = null;
+            recording.processor.disconnect();
+            recording.source.disconnect();
+            recording.stream.getTracks().forEach(function (track) { track.stop(); });
+            await recording.audioContext.close();
+            queueOfflineVoiceSegment(recording);
+            await recording.queue;
+            if (!recording.error) {
+                setOfflineVoiceStatus(recording.transcript
+                    ? "Offline transcription complete."
+                    : "No speech was recognized. Try speaking a little longer.", false);
+            }
+        }
 
         /* =====================================================
-           BROWSER SPEECH RECOGNITION FALLBACK
-           Used only when the backend transcription fails.
+           LIVE BROWSER SPEECH RECOGNITION
         ===================================================== */
 
-        function startBrowserSpeechFallback(language, textarea) {
+        function startBrowserSpeechFallback(language, textarea, keepListening) {
 
             const SpeechRecognitionCtor =
                 window.SpeechRecognition ||
                 window.webkitSpeechRecognition;
 
             if (!SpeechRecognitionCtor) {
+                const statusText =
+                    document.getElementById("voiceStatusText");
+                if (statusText) {
+                    statusText.textContent =
+                        "Live speech isn't supported in this browser. Use Chrome or Edge for live text; recording mode transcribes after Stop.";
+                }
                 return false;
             }
 
@@ -3889,28 +4267,37 @@
                 Telugu: "te-IN"
             };
 
+            let recognition;
+
             try {
 
-                const recognition =
+                recognition =
                     new SpeechRecognitionCtor();
 
                 recognition.lang =
                     languageCodes[language] || "en-IN";
 
                 recognition.interimResults = true;
-                recognition.continuous = false;
+                recognition.continuous = Boolean(keepListening);
                 recognition.maxAlternatives = 1;
 
                 activeRecognition = recognition;
 
-                let finalTranscript = "";
-                let receivedSpeech = false;
+                let finalTranscript = textarea.value.trim();
+                let recognitionFailed = false;
+                let recognitionError = "";
 
                 recognition.onstart = function () {
-
-                    textarea.value =
-                        "🎙️ Listening in your browser... Speak now.";
-
+                    const visualizer =
+                        document.getElementById("voiceVisualizer");
+                    const statusText =
+                        document.getElementById("voiceStatusText");
+                    const button =
+                        document.querySelector('button[onclick="startVoice()"]');
+                    if (visualizer) visualizer.classList.add("active");
+                    if (statusText) statusText.textContent = "🎙️ Listening... your words will appear as you speak.";
+                    if (button) button.textContent = "🔴 Listening... speak now";
+                    prepareOfflineVoiceBackupInBackground();
                 };
 
                 recognition.onresult = function (event) {
@@ -3937,35 +4324,87 @@
 
                         }
 
-                        receivedSpeech = true;
-
                     }
 
-                    textarea.value =
-                        (finalTranscript + interim).trim();
+                    textarea.value = [finalTranscript.trim(), interim.trim()].filter(Boolean).join(" ");
+                    textarea.dispatchEvent(new Event("input", { bubbles: true }));
 
                 };
 
                 recognition.onerror = function (event) {
-
                     console.error(
                         "Browser speech recognition error:",
                         event.error
                     );
 
+                    const statusText =
+                        document.getElementById("voiceStatusText");
+
+                    if (event.error === "aborted" && voiceManuallyStopped) {
+                        return;
+                    }
+
+                    if (event.error === "no-speech") {
+                        if (statusText) {
+                            statusText.textContent =
+                                "Didn't catch speech yet. Still listening...";
+                        }
+                        return;
+                    }
+
+                    recognitionFailed = true;
+                    recognitionError = event.error;
+
+                    if (statusText && (event.error === "network" || event.error === "service-not-allowed")) {
+                        statusText.textContent =
+                            "Online speech is unavailable. Switching to on-device voice...";
+                    }
+                    else if (statusText && event.error === "not-allowed") {
+                        statusText.textContent =
+                            "Microphone access is blocked. Allow it in your browser's site settings.";
+                    }
+                    else if (statusText && event.error === "audio-capture") {
+                        statusText.textContent =
+                            "The browser cannot access the microphone. Check that it is connected and enabled.";
+                    }
+                    else if (statusText) {
+                        statusText.textContent =
+                            "Voice recognition stopped (" + event.error + "). Tap Speak Symptoms to try again.";
+                    }
+
                 };
 
                 recognition.onend = function () {
 
-                    activeRecognition = null;
-
-                    if (!receivedSpeech) {
-
-                        textarea.value = "";
-
+                    if (activeRecognition === recognition) {
+                        activeRecognition = null;
                     }
 
-                    textarea.focus();
+                    if (recognitionFailed) {
+                        finishVoiceRecognition();
+                        if (recognitionError === "network" || recognitionError === "service-not-allowed") {
+                            startOfflineVoice(language, textarea);
+                        }
+                        return;
+                    }
+
+                    if (!keepListening || voiceManuallyStopped) {
+                        finishVoiceRecognition();
+                        if (!voiceManuallyStopped) {
+                            const statusText =
+                                document.getElementById("voiceStatusText");
+                            if (statusText) statusText.textContent = "Voice typing complete.";
+                        }
+                        return;
+                    }
+
+                    if (!recognitionFailed) {
+                        setTimeout(function () {
+                            if (!voiceManuallyStopped && !activeRecognition) {
+                                startBrowserSpeechFallback(language, textarea, true);
+                            }
+                        }, 250);
+                    }
 
                 };
 
@@ -3976,10 +4415,21 @@
             }
             catch (error) {
 
+                if (activeRecognition === recognition) {
+                    activeRecognition = null;
+                }
+
                 console.error(
                     "Could not start browser speech recognition:",
                     error
                 );
+
+                const statusText =
+                    document.getElementById("voiceStatusText");
+                if (statusText) {
+                    statusText.textContent =
+                        "Live speech couldn't start (" + error.name + "). Check microphone permission or use Chrome/Edge.";
+                }
 
                 return false;
 
@@ -4005,19 +4455,8 @@
             const language =
                 document.getElementById("language").value;
 
-
-
-            /* -----------------------------------------
-               CHECK BROWSER MICROPHONE SUPPORT
-            ----------------------------------------- */
-
-            if (!navigator.mediaDevices ||
-                !navigator.mediaDevices.getUserMedia) {
-
-                alert(
-                    "Your browser does not support microphone access."
-                );
-
+            if (offlineVoiceSession) {
+                stopOfflineVoice();
                 return;
             }
 
@@ -4038,6 +4477,31 @@
                 return;
             }
 
+            if (activeRecognition) {
+                stopVoice();
+                return;
+            }
+
+            voiceManuallyStopped = false;
+
+            if (navigator.onLine === false) {
+                startOfflineVoice(language, textarea);
+                return;
+            }
+
+            const hasLiveSpeechRecognition =
+                window.SpeechRecognition ||
+                window.webkitSpeechRecognition;
+
+            if (hasLiveSpeechRecognition) {
+                voiceManuallyStopped = false;
+                if (startBrowserSpeechFallback(language, textarea, true)) {
+                    return;
+                }
+            }
+
+            startOfflineVoice(language, textarea);
+            return;
 
             /* -----------------------------------------
                GET MICROPHONE
@@ -4052,6 +4516,7 @@
                         audio: true
                     });
                 voiceStream = stream;
+                voiceManuallyStopped = false;
 
             }
             catch (error) {
@@ -4067,7 +4532,6 @@
 
                 return;
             }
-
 
             /* -----------------------------------------
                CREATE RECORDER
@@ -4135,71 +4599,15 @@
             ===================================================== */
 
             function startVoiceVisualizer() {
-
                 const visualizer =
                     document.getElementById("voiceVisualizer");
-
-                if (visualizer) {
-                    visualizer.classList.add("active");
-                }
-
                 const statusText =
                     document.getElementById("voiceStatusText");
-
+                if (visualizer) visualizer.classList.add("active");
                 if (statusText) {
-                    statusText.innerText =
-                        "🎙️ Listening... Speak now";
-                }
-
-                if (!voiceStream) {
-                    console.error(
-                        "Voice visualizer: microphone stream is missing."
-                    );
-                    return;
-                }
-
-                try {
-
-                    /* Create audio context */
-
-                    voiceAudioContext =
-                        new (
-                            window.AudioContext ||
-                            window.webkitAudioContext
-                        )();
-
-                    /* Create analyser */
-
-                    voiceAnalyser =
-                        voiceAudioContext.createAnalyser();
-
-                    voiceAnalyser.fftSize = 256;
-
-                    voiceAnalyser.smoothingTimeConstant = 0.75;
-
-                    /* Connect microphone to analyser */
-
-                    const microphoneSource =
-                        voiceAudioContext.createMediaStreamSource(
-                            voiceStream
-                        );
-
-                    microphoneSource.connect(
-                        voiceAnalyser
-                    );
-
-                    /* Start animation */
-
-                    animateVoiceFrequency();
-
-                }
-                catch (error) {
-
-                    console.error(
-                        "Voice visualizer error:",
-                        error
-                    );
-
+                    statusText.innerText = activeRecognition
+                        ? "🎙️ Listening... your words will appear as you speak."
+                        : "Live speech is unavailable here. Recording; press Stop to transcribe.";
                 }
             }
 
@@ -4209,64 +4617,11 @@
             ===================================================== */
 
             function stopVoiceVisualizer() {
-
-                if (voiceAnimationFrame) {
-
-                    cancelAnimationFrame(
-                        voiceAnimationFrame
-                    );
-
-                    voiceAnimationFrame = null;
-                }
-
-                const bars =
-                    document.querySelectorAll(
-                        "#frequencyBars span"
-                    );
-
-                bars.forEach(
-                    function (bar) {
-
-                        bar.style.height =
-                            "10px";
-
-                        bar.style.opacity =
-                            "0.35";
-
-                    }
-                );
-
                 const visualizer =
                     document.getElementById(
                         "voiceVisualizer"
                     );
-
-                if (visualizer) {
-
-                    visualizer.classList.remove(
-                        "active"
-                    );
-
-                }
-
-                voiceAnalyser = null;
-
-                if (voiceAudioContext) {
-
-                    try {
-
-                        voiceAudioContext.close();
-
-                    }
-                    catch (error) {
-
-                        console.log(error);
-
-                    }
-
-                    voiceAudioContext = null;
-
-                }
+                if (visualizer) visualizer.classList.remove("active");
             }
             /* -----------------------------------------
                RECORDING STARTED
@@ -4350,7 +4705,9 @@
                     button.disabled = true;
                 }
 
-                textarea.value = "⏳ Converting your voice to text...";
+                const statusText =
+                    document.getElementById("voiceStatusText");
+                if (statusText) statusText.textContent = "⏳ Finalizing the transcript...";
 
 
                 try {
@@ -4456,27 +4813,34 @@
                     );
 
 
-                    textarea.value = "";
-
-
                     /* -----------------------------------------
                        BROWSER SPEECH RECOGNITION FALLBACK
                     ----------------------------------------- */
 
-                    const fallbackStarted =
-                        startBrowserSpeechFallback(
-                            language,
-                            textarea
-                        );
+                    if (textarea.value.trim()) {
+                        const statusText =
+                            document.getElementById("voiceStatusText");
+                        if (statusText) {
+                            statusText.textContent =
+                                "Kept the live transcript. Server transcription was unavailable.";
+                        }
+                    } else {
+                        const fallbackStarted =
+                            startBrowserSpeechFallback(
+                                language,
+                                textarea,
+                                false
+                            );
 
 
-                    if (!fallbackStarted) {
+                        if (!fallbackStarted) {
 
-                        alert(
-                            "Voice transcription failed:\n\n" +
-                            error.message
-                        );
+                            alert(
+                                "Voice transcription failed:\n\n" +
+                                error.message
+                            );
 
+                        }
                     }
 
                 }
@@ -4611,97 +4975,23 @@
 
 
         /* =====================================================
-           LIVE FREQUENCY ANIMATION
-        ===================================================== */
-
-        function animateVoiceFrequency() {
-
-            if (
-                !voiceAnalyser ||
-                !voiceStream
-            ) {
-                return;
-            }
-
-
-            const bars =
-                document.querySelectorAll(
-                    "#frequencyBars span"
-                );
-
-
-            const dataArray =
-                new Uint8Array(
-                    voiceAnalyser.frequencyBinCount
-                );
-
-
-            function draw() {
-
-                if (
-                    !voiceAnalyser ||
-                    !voiceStream ||
-                    voiceStream.active === false
-                ) {
-
-                    return;
-                }
-
-
-                voiceAnimationFrame =
-                    requestAnimationFrame(draw);
-
-
-                voiceAnalyser.getByteFrequencyData(
-                    dataArray
-                );
-
-
-                bars.forEach(
-                    function (bar, index) {
-
-                        const value =
-                            dataArray[index] || 0;
-
-
-                        const height =
-                            Math.max(
-                                8,
-                                Math.min(
-                                    60,
-                                    value * 0.9
-                                )
-                            );
-
-
-                        bar.style.height =
-                            height + "px";
-
-
-                        bar.style.opacity =
-                            Math.max(
-                                0.35,
-                                Math.min(
-                                    1,
-                                    value / 180
-                                )
-                            );
-                    }
-                );
-            }
-
-
-            draw();
-        }
-
-
-        /* =====================================================
            STOP VOICE
         ===================================================== */
 
         function stopVoice() {
 
             voiceManuallyStopped = true;
+
+            if (offlineVoiceStarting) {
+                offlineVoiceStartCancelled = true;
+                setOfflineVoiceStatus("Offline voice setup cancelled.", false);
+                return;
+            }
+
+            if (offlineVoiceSession) {
+                stopOfflineVoice();
+                return;
+            }
 
 
             /* -----------------------------------------
@@ -4711,6 +5001,10 @@
             if (window.activeMediaRecorder) {
 
                 try {
+
+                    if (activeRecognition) {
+                        activeRecognition.stop();
+                    }
 
                     if (
                         window.activeMediaRecorder.state !==
@@ -4765,6 +5059,9 @@
                 finishVoiceRecognition();
 
             }
+            const statusText =
+                document.getElementById("voiceStatusText");
+            if (statusText) statusText.textContent = "Voice typing stopped.";
 
         }
 
@@ -4777,17 +5074,7 @@
             activeRecognition = null;
 
 
-            if (voiceAnimationFrame) {
-
-                cancelAnimationFrame(
-                    voiceAnimationFrame
-                );
-
-                voiceAnimationFrame = null;
-            }
-
-
-            if (voiceStream) {
+            if (voiceStream && !window.activeMediaRecorder) {
 
                 voiceStream
                     .getTracks()
@@ -4803,32 +5090,12 @@
             }
 
 
-            if (voiceAudioContext) {
-
-                try {
-
-                    voiceAudioContext.close();
-
-                }
-                catch (error) {
-
-                    console.log(error);
-
-                }
-
-                voiceAudioContext = null;
-            }
-
-
-            voiceAnalyser = null;
-
-
             const visualizer =
                 document.getElementById(
                     "voiceVisualizer"
                 );
 
-            if (visualizer) {
+            if (visualizer && !window.activeMediaRecorder) {
 
                 visualizer.classList.remove(
                     "active"
@@ -4841,7 +5108,7 @@
                     'button[onclick="startVoice()"]'
                 );
 
-            if (button) {
+            if (button && !window.activeMediaRecorder) {
 
                 button.disabled = false;
 
@@ -7474,6 +7741,7 @@
                     " selected. Press Start Route to begin navigation.";
             }
         }
+        preloadOfflineVoiceFiles();
     </script>
 
 
@@ -7990,6 +8258,7 @@
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
     <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js";document.body.appendChild(x);})();</script>
+    <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=6";document.body.appendChild(y);})();</script>
 </body>
 
 
