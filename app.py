@@ -182,7 +182,7 @@ def triage():
     if details:
         combined_text += " " + strip_negated(details.lower())
 
-    text = combined_text.lower()
+    text = re.sub(r"[^\w]+", " ", combined_text.lower(), flags=re.UNICODE)
 
 
     # --------------------------------------------------
@@ -190,13 +190,33 @@ def triage():
     # --------------------------------------------------
 
     urgent_keywords = [
+        "heart attack",
+        "myocardial infarction",
+        "cardiac arrest",
+        "breathless",
+        "breathlessness",
         "chest pain",
+        "chest pressure",
+        "chest tightness",
         "shortness of breath",
         "difficulty breathing",
+        "trouble breathing",
+        "cannot breathe",
+        "can t breathe",
+        "unable to breathe",
+        "gasping for air",
         "severe bleeding",
+        "bleeding heavily",
         "unconscious",
+        "passed out",
         "fainting",
-        "seizure"
+        "seizure",
+        "stroke",
+        "face drooping",
+        "slurred speech",
+        "one sided weakness",
+        "anaphylaxis",
+        "severe allergic reaction"
     ]
 
 
@@ -218,46 +238,34 @@ def triage():
     ]
 
 
-    # --------------------------------------------------
-    # TRIAGE LOGIC
-    # --------------------------------------------------
-
     if any(keyword in text for keyword in urgent_keywords):
-
-        urgency = "Urgent Care Required"
-
-        message = (
-            "Some reported symptoms may need prompt professional "
-            "medical assessment. Please contact a qualified healthcare "
-            "professional or local emergency service."
-        )
-
         level = "urgent"
-
-
     elif any(keyword in text for keyword in consultation_keywords):
-
-        urgency = "Medical Consultation Recommended"
-
-        message = (
-            "Consider speaking with a qualified healthcare professional, "
-            "especially if the symptoms persist, worsen, or are concerning."
-        )
-
         level = "consultation"
-
-
     else:
+        level = "uncertain"
 
-        urgency = "No Urgent Red Flag Detected"
-
+    if level == "urgent":
+        urgency = "Urgent Care Required"
         message = (
-            "The prototype did not detect an urgent symptom from the "
-            "information provided. Continue monitoring your symptoms "
-            "and seek professional medical care if they persist or worsen."
+            "These symptoms may indicate an emergency. Contact your local "
+            "emergency service now. This is not a diagnosis."
         )
-
-        level = "low"
+    elif level == "consultation":
+        urgency = "Medical Consultation Recommended"
+        message = (
+            "Please speak with a qualified healthcare professional about "
+            "these symptoms, especially if they persist or worsen. This is "
+            "not a diagnosis."
+        )
+    else:
+        urgency = "Unable to Assess"
+        message = (
+            "This checker has a limited symptom list and cannot rule out "
+            "a serious condition. If symptoms are severe, sudden, worsening, "
+            "or concerning, seek urgent professional care or contact your "
+            "local emergency service. This is not a diagnosis."
+        )
 
 
     # --------------------------------------------------

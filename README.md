@@ -1,9 +1,12 @@
 # Healvia — Rural Healthcare Platform
 
-Healvia is a fully working rural healthcare web app: patients can check symptoms
-(AI triage), find nearby hospitals/clinics/pharmacies on a live map, book
-appointments and order medicines. Hospitals, pharmacies and admins each get
-their own role-based dashboard backed by a real database.
+Healvia is a rural healthcare web app: patients can get limited,
+keyword-based symptom urgency guidance, find nearby hospitals, clinics and
+pharmacies on a live map, book appointments and order medicines. The symptom
+checker uses limited local keyword rules; it is not a diagnosis and cannot rule
+out serious conditions. Unmatched descriptions may return “Unable to Assess.”
+Hospitals, pharmacies and admins each get their own role-based dashboard
+backed by a real database.
 
 ## Run it
 ```bash
@@ -12,6 +15,9 @@ python app.py
 ```
 Open http://127.0.0.1:5000 — the database (`ruralcare.db`) is created and
 seeded automatically on first run. No setup needed.
+On Windows, after dependencies are installed, you can instead double-click
+`Start Healvia.bat`; it starts the local server if needed and opens Healvia in
+your default browser.
 
 Optional: copy `.env.example` to `.env`. Online browsers use browser speech
 recognition for live dictation. The multilingual Whisper Base model is bundled
@@ -62,7 +68,7 @@ admin@example.com / admin123, patient@example.com / patient123, hospital@example
 ## Deploy (Render, about 10 minutes)
 1. Push this folder to GitHub (`.env` and `*.db` are git-ignored).
 2. On render.com choose **New + > Blueprint**, pick the repo (it reads `render.yaml`).
-3. Fill in `ADMIN_EMAIL`, `ADMIN_PASSWORD` and (optional) `GEMINI_API_KEY` when asked. `SECRET_KEY` is generated for you.
+3. Fill in `ADMIN_EMAIL`, `ADMIN_PASSWORD` and (optional) `GEMINI_API_KEY` when asked. The key enables voice transcription. `SECRET_KEY` is generated for you.
 4. Open the HTTPS link. Log in with the admin email/password you set. Demo accounts and sample data are **off** in production.
 5. Free plan note: the SQLite database resets on restart. For permanent data, use a paid plan with a disk (see `render.yaml`).
 
@@ -77,7 +83,13 @@ admin@example.com / admin123, patient@example.com / patient123, hospital@example
 - **SMS gateway (outgoing)**: set `FAST2SMS_API_KEY` (India, Quick SMS route, needs wallet credit) and open Admin > Settings > *Send test SMS* to check it; every attempt is logged there with its result. Hospitals and patients must save their real phone number in Profile to receive SMS. Alternatively set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` to send real SMS. For inbound SMS, set your Twilio number's webhook to `https://YOUR-SITE/api/sms/incoming`. People can then text symptoms for urgency guidance, or `MED paracetamol` to find a pharmacy. In India, commercial SMS needs DLT registration; a Twilio trial account can only message verified numbers.
 
 ## Opening the page outside Flask ("external preview" / Live Server)
-Run `python app.py` and open http://127.0.0.1:5000 in Chrome or Edge. This serves the complete app, including login, maps and API routes, from one origin. VS Code Live Server on `localhost` can also connect to the Flask API; do not open the HTML file directly with `file://`.
+Use `Start Healvia.bat` on Windows, or run `python app.py`, then open
+http://127.0.0.1:5000 in Chrome or Edge. This serves the complete app, including
+login, maps and API routes, from one origin. VS Code Live Server on `localhost`
+can also connect to the Flask API; do not open the HTML file directly with
+`file://`. To use Healvia from another device or a public browser link, deploy
+the Flask backend using the Render instructions above; a static HTML preview
+cannot provide login or nearby-search API services by itself.
 
 ## Building the offline voice runtime
 The browser-side speech runtime and WebAssembly engine are served from `static/vendor/`. After changing `src/offline-voice-engine.js`, rebuild them with:

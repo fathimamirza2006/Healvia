@@ -571,6 +571,11 @@
             border-left-color: #e49a22 !important
         }
 
+        .result-uncertain {
+            background: #fff8e8 !important;
+            border-left-color: #e49a22 !important
+        }
+
         .result-urgent {
             background: #fff1ef !important;
             border-left-color: #dc4b42 !important
@@ -5133,7 +5138,6 @@
             const language =
                 languageSelect.value;
 
-
             const result =
                 document.getElementById("result");
 
@@ -5162,7 +5166,6 @@
                 return;
 
             }
-
 
             /* ------------------------------
                LOADING
@@ -5208,7 +5211,7 @@
                                         selectedSymptoms,
 
                                     details:
-                                        additionalDetails
+                                        additionalDetails,
 
                                 })
 
@@ -5239,6 +5242,7 @@
                     result.classList.remove(
                         "result-low",
                         "result-consultation",
+                        "result-uncertain",
                         "result-urgent"
                     );
 
@@ -5278,6 +5282,16 @@
 
                     }
 
+                    else if (
+                        data.level === "uncertain"
+                    ) {
+
+                        result.classList.add(
+                            "result-uncertain"
+                        );
+
+                    }
+
 
                     /* Show the actual returned data */
 
@@ -5303,15 +5317,24 @@
 
             catch (error) {
 
+
                 console.error(error);
 
+                result.classList.remove(
+                    "result-low",
+                    "result-consultation",
+                    "result-urgent"
+                );
+                result.classList.add("result-uncertain");
 
                 title.innerText =
-                    "⚠️ Connection Error";
+                    "Unable to Assess";
 
 
                 text.innerText =
-                    "The healthcare backend could not be reached. Make sure Flask is running.";
+                    "The online assessment could not be completed, so these symptoms could not be assessed. This checker cannot rule out a serious condition. If symptoms are severe, sudden, worsening, or concerning, seek urgent professional care or contact your local emergency service.";
+
+                show108("uncertain");
 
             }
 
@@ -6050,7 +6073,7 @@
                     var r = await fetch("/api/nearby?lat=" + encodeURIComponent(latitude) +
                         "&lng=" + encodeURIComponent(longitude) + "&radius=" + Math.round(radiusKm * 1000));
                     var d = await r.json().catch(function () { return {}; });
-                    if (!r.ok || d.success === false) throw new Error(d.message || ("Nearby request failed: " + r.status + " — is the site opened via python app.py (http://127.0.0.1:5000)?"));
+                    if (!r.ok || d.success === false) throw new Error(d.message || ("Nearby request failed: " + r.status + ". Open Healvia using its local launcher or deployed app URL."));
                     return d;
                 }
                 var data = await fetchNearby(radius / 1000);
@@ -8089,10 +8112,10 @@
         async function hvApi(url, opts) {
             var r;
             try { r = await fetch(url, Object.assign({ headers: { "Content-Type": "application/json" } }, opts || {})); }
-            catch (netErr) { throw new Error("Cannot reach the Healvia server. Please open the LIVE website (run: python app.py, then open the site link) — login does not work from the downloaded file / file preview."); }
+            catch (netErr) { throw new Error("Cannot reach the Healvia server. On this computer, double-click Start Healvia.bat and use the page it opens. For another device or a public browser link, use the deployed Healvia app URL; a static file preview cannot provide login."); }
             var txt = await r.text(); var d = {};
             try { d = JSON.parse(txt); } catch (e) { d = {}; }
-            if (!r.ok) throw new Error(d.message || ("Server error (" + r.status + "). Make sure the site is opened via python app.py, not the file preview."));
+            if (!r.ok) throw new Error(d.message || ("Server error (" + r.status + "). Open Healvia with Start Healvia.bat or use the deployed app URL."));
             return d;
         }
         function hvEsc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
