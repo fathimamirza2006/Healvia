@@ -45,6 +45,32 @@ New users can also register from the Login page:
 - **Patients/Users** are activated immediately and can login straight away. They appear automatically in the Admin dashboard (Users Management).
 - **Pharmacies & Hospitals** are registered as **Pending** and cannot login yet. The Admin sees them in the **Pending Approvals** card at the top of the Admin dashboard and can **Approve** (their pharmacy/hospital is created in Healvia and they can then login) or **Reject** them.
 
+## Google sign-in (optional)
+To enable **Continue with Google**, create a Google OAuth client with application
+type **Web application** and add the callback URL as an authorized redirect URI.
+For local development, the default is
+`http://127.0.0.1:5000/auth/google/callback`; if you use `localhost`, add that
+callback URL separately. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
+`.env`. For a deployed site, also set `GOOGLE_REDIRECT_URI` to its HTTPS callback
+URL (for example, `https://your-site.example/auth/google/callback`) and add that
+exact URL in Google Cloud Console. In the Google OAuth consent configuration,
+add test users while the app is in testing mode.
+
+Users choose their account type before choosing Google sign-in or email/password.
+New Patient accounts are activated immediately; Hospital and Pharmacy accounts
+remain pending Admin approval. Admin is never granted by selecting a role:
+set `HEALVIA_ADMIN_EMAIL` to the exact verified Google email of the initial
+administrator. That configured owner can use the Admin dashboard to authorize
+additional email addresses. An authorized person must choose Admin and complete
+Google sign-in with that exact verified email; authorization is applied after
+Google verifies their identity. Admins can revoke additional authorizations
+from the same dashboard. Revoking access returns an existing account to its
+previous non-Admin role where available. Patients can register without approval;
+new Pharmacy and Hospital accounts still require Admin approval. Never commit
+OAuth secrets; set them in `.env` locally and in the hosting provider's
+environment settings for deployment. Keep OAuth credentials blank in
+`.env.example`.
+
 ## Features
 - **Role-based login** (Flask sessions, hashed passwords) — each role lands on its own dashboard
 - **Homepage** with role selection, language support (English, Hindi, Kannada, Marathi, Tamil, Telugu), voice symptom input
@@ -74,7 +100,8 @@ admin@example.com / admin123, patient@example.com / patient123, hospital@example
 
 ## Maps
 - Needs HTTPS (or localhost) for the "Find Near Me" GPS button. If GPS is blocked, type a town name and press **Search this place**.
-- Places tagged closed in OpenStreetMap are hidden automatically. Anyone can tap 🚫 to report a closed place; 2 reports hide it.
+- Tapping 🚫 reports a facility as closed. Reports from two distinct users notify Admin, but the facility remains visible until an Admin reviews it. Admins can dismiss the report, confirm closure and hide the facility for everyone, or restore a hidden facility.
+- Places already tagged closed in OpenStreetMap are filtered from map results.
 
 ## Notifications, support and SMS
 - When a patient books an appointment, the **hospital** gets an in-app notification (toast + Messages badge, refreshed every 12 s) and an SMS. The patient is notified when it is confirmed or cancelled. Medicine orders notify the **pharmacy**, and the patient when the order status changes.

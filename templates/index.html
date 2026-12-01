@@ -1542,7 +1542,10 @@
         .role p{font-size:11px;color:var(--hv-muted);line-height:1.45;margin:0}
         .welcome-or{display:flex;align-items:center;gap:14px;color:#9db3a8;font-size:12px;margin:18px 0 14px}
         .welcome-or:before,.welcome-or:after{content:"";flex:1;height:1px;background:var(--hv-line)}
-        .google-btn{width:100%;max-width:440px;display:block;margin:0 auto;padding:13px;border:1.5px solid var(--hv-line);background:#fff;border-radius:12px;font-weight:700;cursor:pointer;font-size:14px}
+        .google-btn{width:100%;max-width:440px;display:block;margin:0 auto;padding:13px;border:1.5px solid var(--hv-line);background:#fff;border-radius:12px;
+            font-weight:700;cursor:pointer;font-size:14px;text-align:center;text-decoration:none;color:var(--hv-text);transition:.18s}
+        .google-btn:hover{border-color:var(--hv-green);box-shadow:0 6px 16px #0b7a5518}
+        .google-auth-message{text-align:center;color:#a33;font-size:12px;line-height:1.5;margin:10px auto 0;max-width:440px}
         .welcome-login{text-align:center;color:var(--hv-muted);font-size:13px;margin:12px 0 0}
         .welcome-login a{color:var(--hv-green);font-weight:800;cursor:pointer}
         .welcome-terms{text-align:center;color:#9db3a8;font-size:11px;margin:10px 0 0}
@@ -1730,9 +1733,9 @@
                 <div class="role" onclick="goRole('admin')"><div class="ric">🛡️</div><b>Admin</b><p>Manage users, hospitals, pharmacies and system settings</p></div>
                 <div class="role" onclick="goRole('pharmacy')"><div class="ric">💊</div><b>Pharmacy</b><p>Manage medicines, stock and orders</p></div>
             </div>
-            <div class="welcome-or">or</div>
-            <button class="google-btn" onclick="showPage('login')"> <b style="color:#4285f4">G</b> &nbsp;Continue with Google</button>
-            <p class="welcome-login">Already have an account? <a onclick="showPage('login')">Login</a></p>
+            <div class="welcome-or">Select an account type above to continue</div>
+            <p class="google-auth-message" id="googleAuthMessage" role="status" aria-live="polite"></p>
+            <p class="welcome-login">You can continue with Google or use email and password after choosing a type.</p>
             <p class="welcome-terms">By continuing, you agree to our <a>Terms of Service</a> and <a>Privacy Policy</a>.</p>
         </section>
         <div class="langbar"><b>Choose Your Language</b>
@@ -2290,7 +2293,9 @@
             <div class="card loginbox" style="max-width:460px">
                 <div style="text-align:center;font-size:40px">🌿</div>
                 <h2 style="text-align:center;margin-bottom:2px">Login to Healvia</h2>
-                <p style="text-align:center;color:var(--hv-muted);font-size:13px" id="loginHint">Login with your account. Your dashboard opens based on your role.</p>
+                <p style="text-align:center;color:var(--hv-muted);font-size:13px" id="loginHint">Choose an account type first.</p>
+                <a class="google-btn" id="googleLoginLink" href="/auth/google?role=patient"><b style="color:#4285f4">G</b> &nbsp;Continue with Google</a>
+                <div class="welcome-or">or use email and password</div>
                 <label>Email</label>
                 <input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="username">
                 <label style="display:block;margin-top:10px">Password</label>
@@ -2305,6 +2310,7 @@
                     <div class="qa peach" onclick="quickLogin('pharmacy@example.com','pharmacy123')"><span>💊</span>Pharmacy</div>
                 </div>
                 <div class="welcome-or">New to Healvia?</div>
+                <p id="adminRegisterNotice" style="display:none;font-size:13px;color:var(--hv-muted);text-align:center">Admin accounts are restricted. Use the authorized Google account or contact an Admin.</p>
                 <div id="regBox">
                     <input id="regName" placeholder="Full name" style="margin-bottom:8px">
                     <input id="regEmail" type="email" placeholder="Email" style="margin-bottom:8px">
@@ -7894,7 +7900,7 @@
                     bounds.push([i.lat, i.lon]);
                     html += '<div class="fitem"><div class="finfo" onclick="focusItem(' + idx + ')"><b>' + escapeHtml(i.name) + '</b>' +
                         '<small>' + i.d.toFixed(1) + ' km • ' + Math.max(1, Math.round(i.d * 3)) + ' min • ' + labels[i.type] + '</small></div>' +
-                        '<div class="fbtns"><button onclick="routeToItem(' + idx + ')">🧭 Directions</button><button title="Report permanently closed" onclick="reportClosed(' + idx + ')">🚫</button>' +
+                        '<div class="fbtns"><button onclick="routeToItem(' + idx + ')">🧭 Directions</button><button title="Report this facility as closed" aria-label="Report ' + escapeHtml(i.name) + ' as closed" onclick="reportClosed(' + idx + ')">⚑ Report</button>' +
                         (i.phone ? '<a href="tel:' + escapeHtml(i.phone) + '">📞</a>' : '') + '</div></div>';
                 } else if (healthcareMap.hasLayer(i.marker)) {
                     healthcareMap.removeLayer(i.marker);
@@ -8209,9 +8215,22 @@
         function goRole(role) {
             if (HV_USER && HV_USER.role === role) { showPage(HV_ROLE_PAGE[role]); return; }
             if (HV_USER && HV_USER.role !== role) { alert("You are logged in as " + HV_USER.role + ". Logout first to switch roles."); showPage(HV_ROLE_PAGE[HV_USER.role]); return; }
+            if (["patient", "hospital", "pharmacy", "admin"].indexOf(role) === -1) return;
             HV_PENDING_ROLE = role;
+            var googleLink = document.getElementById("googleLoginLink");
+            if (googleLink) googleLink.href = "/auth/google?role=" + encodeURIComponent(role);
             var h = document.getElementById("loginHint");
-            if (h) h.textContent = "Login as " + role.toUpperCase() + " — or use the one-click demo account below.";
+            var labels = { patient: "User / Patient", hospital: "Hospital", pharmacy: "Pharmacy", admin: "Admin" };
+            if (h) h.textContent = "Continue as " + labels[role] + " with Google or email and password.";
+            var regRole = document.getElementById("regRole");
+            if (regRole && role !== "admin") {
+                regRole.value = role;
+                regRole.disabled = true;
+            }
+            var regBox = document.getElementById("regBox");
+            var adminNotice = document.getElementById("adminRegisterNotice");
+            if (regBox) regBox.style.display = role === "admin" ? "none" : "block";
+            if (adminNotice) adminNotice.style.display = role === "admin" ? "block" : "none";
             showPage("login");
         }
         async function quickLogin(email, pw) {
@@ -8221,7 +8240,7 @@
         async function doLogin() {
             var out = document.getElementById("loginResult");
             try {
-                var d = await hvApi("/api/auth/login", { method: "POST", body: JSON.stringify({ email: document.getElementById("loginEmail").value, password: document.getElementById("loginPassword").value }) });
+                var d = await hvApi("/api/auth/login", { method: "POST", body: JSON.stringify({ email: document.getElementById("loginEmail").value, password: document.getElementById("loginPassword").value, role: HV_PENDING_ROLE || "" }) });
                 HV_USER = d.user; localStorage.setItem("healviaUser", JSON.stringify(d.user));
                 out.innerHTML = "✅ Welcome, " + hvEsc(d.user.name) + " (" + d.user.role + ")";
                 hvSyncNav(); showPage(HV_ROLE_PAGE[d.user.role] || "patient");
@@ -8230,7 +8249,7 @@
         async function doRegister() {
             var out = document.getElementById("regResult");
             try {
-                var d = await hvApi("/api/auth/register", { method: "POST", body: JSON.stringify({ name: document.getElementById("regName").value, email: document.getElementById("regEmail").value, phone: document.getElementById("regPhone").value, password: document.getElementById("regPassword").value, role: document.getElementById("regRole").value, org_name: document.getElementById("regOrg").value }) });
+                var d = await hvApi("/api/auth/register", { method: "POST", body: JSON.stringify({ name: document.getElementById("regName").value, email: document.getElementById("regEmail").value, phone: document.getElementById("regPhone").value, password: document.getElementById("regPassword").value, role: HV_PENDING_ROLE || document.getElementById("regRole").value, org_name: document.getElementById("regOrg").value }) });
                 if (d.pending) { out.innerHTML = "⏳ " + hvEsc(d.message); return; }
                 HV_USER = d.user; localStorage.setItem("healviaUser", JSON.stringify(d.user));
                 hvSyncNav(); showPage(HV_ROLE_PAGE[d.user.role] || "patient");
@@ -8271,10 +8290,37 @@
             var box = document.getElementById("liveAdmin"); if (!box) return;
             try {
                 var ov = await hvApi("/api/overview"), us = await hvApi("/api/users"), ap = await hvApi("/api/appointments"),
-                    doc = await hvApi("/api/doctors"), hos = await hvApi("/api/hospitals"), nt = await hvApi("/api/notifications"), sc = await hvApi("/api/schemes");
+                    doc = await hvApi("/api/doctors"), hos = await hvApi("/api/hospitals"), nt = await hvApi("/api/notifications"),
+                    sc = await hvApi("/api/schemes"), adminAuth = await hvApi("/api/admin/authorizations"),
+                    facilityReports = await hvApi("/api/admin/facility-reports");
                 var cards = [["👥","Total Users",ov.users],["👨‍⚕️","Total Doctors",ov.doctors],["🏥","Total Hospitals",ov.hospitals],["📅","Total Appointments",ov.appointments],["🏪","Pharmacies",ov.pharmacies],["💊","Medicines",ov.medicines],["🛒","Orders",ov.orders],["₹","Total Sales","₹"+ov.sales]];
                 var pending = us.users.filter(function (u) { return u.status === "Pending"; });
                 var h = "";
+                var adminRows = [];
+                if (adminAuth.bootstrap_email) {
+                    adminRows.push([hvEsc(adminAuth.bootstrap_email), "Configured owner", "Cannot be removed here"]);
+                }
+                adminAuth.authorizations.forEach(function (a) {
+                    adminRows.push([hvEsc(a.email), "Authorized by Admin", '<span class="viewlink" style="color:var(--hv-red)" data-email="' + hvEsc(a.email) + '" onclick="hvRevokeAdminAuthorization(this.dataset.email)">Revoke</span>']);
+                });
+                var reportRows = facilityReports.pending.map(function (f) {
+                    return [hvEsc(f.name), hvEsc(f.osm_key), f.report_count, hvEsc((f.reported_at || "").slice(0, 10)),
+                        '<button class="secondary" data-key="' + hvEsc(f.osm_key) + '" onclick="hvReviewFacility(this.dataset.key,\'dismiss\')">Keep visible</button> ' +
+                        '<button class="primary" data-key="' + hvEsc(f.osm_key) + '" onclick="hvReviewFacility(this.dataset.key,\'hide\')">Confirm closed &amp; hide</button>'];
+                });
+                h += '<div class="dcard" style="border:2px solid var(--hv-amber);background:#fffaf0"><h3>🗺️ Closed-facility reports awaiting review (' + reportRows.length + ')</h3><p class="csub">Two different reports notify Admin. Facilities stay visible to everyone until you verify them. Dismiss incorrect reports or confirm closure to hide the facility from maps.</p>' +
+                    (reportRows.length ? hvTable(["Facility","OSM ID","Reports","Reported","Admin review"], reportRows) : '<p style="margin:0">No facility reports need review.</p>') + "</div>";
+                var hiddenRows = facilityReports.hidden.map(function (f) {
+                    return [hvEsc(f.name), hvEsc(f.osm_key), hvEsc((f.reviewed_at || "").slice(0, 10)),
+                        '<button class="secondary" data-key="' + hvEsc(f.osm_key) + '" onclick="hvReviewFacility(this.dataset.key,\'restore\')">Restore to maps</button>'];
+                });
+                if (hiddenRows.length) {
+                    h += '<div class="dcard"><h3>🚫 Facilities hidden by Admin</h3>' +
+                        hvTable(["Facility","OSM ID","Hidden on","Action"], hiddenRows) + "</div>";
+                }
+                h += '<div class="dcard"><h3>🛡️ Authorized Admins</h3><p class="csub">Only the configured owner and emails authorized here can use verified Google sign-in for Admin. New Admins must choose Admin and sign in with the exact authorized Google email.</p>' +
+                    '<div class="pharmacy-box" style="margin-bottom:12px"><input id="adminEmailToAuthorize" type="email" placeholder="Google account email to authorize"><button class="primary" onclick="hvAddAdminAuthorization()">+ Authorize Admin</button></div>' +
+                    hvTable(["Email","Access","Action"], adminRows) + "</div>";
                 if (pending.length) {
                     h += '<div class="dcard" style="border:2px solid var(--hv-amber);background:#fffaf0"><h3>⏳ Pending Approvals (' + pending.length + ') — verify if they are real</h3><p class="csub">These Pharmacy / Hospital accounts registered and are waiting. They cannot login until you approve them. Approved pharmacies/hospitals are added to Healvia automatically.</p>' +
                         hvTable(["Name","Email","Phone","Type","Organisation","Registered","Action"],
@@ -8300,6 +8346,24 @@
         }
         async function hvApproveUser(id) { try { var d = await hvApi("/api/users/" + id + "/approve", { method: "PATCH" }); alert("✅ " + d.message); loadAdminLive(); } catch (e) { alert(e.message); } }
         async function hvRejectUser(id) { if (confirm("Reject this registration? They will not be able to login.")) { try { var d = await hvApi("/api/users/" + id + "/reject", { method: "PATCH" }); alert(d.message); loadAdminLive(); } catch (e) { alert(e.message); } } }
+        async function hvReviewFacility(key, action) {
+            var prompts = {
+                hide: "Confirm this facility is permanently closed and hide it from maps for everyone?",
+                dismiss: "Dismiss these reports and keep the facility visible?",
+                restore: "Restore this facility to maps for everyone?"
+            };
+            if (!confirm(prompts[action] || "Review this facility report?")) return;
+            try {
+                var d = await hvApi("/api/admin/facility-reports", {
+                    method: "PATCH",
+                    body: JSON.stringify({ key: key, action: action })
+                });
+                alert(d.message);
+                loadAdminLive();
+            } catch (e) { alert(e.message); }
+        }
+        async function hvAddAdminAuthorization() { try { var email = document.getElementById("adminEmailToAuthorize").value; var d = await hvApi("/api/admin/authorizations", { method: "POST", body: JSON.stringify({ email: email }) }); alert(d.message); loadAdminLive(); } catch (e) { alert(e.message); } }
+        async function hvRevokeAdminAuthorization(email) { if (confirm("Revoke Admin access for this email?")) { try { var d = await hvApi("/api/admin/authorizations/" + encodeURIComponent(email), { method: "DELETE" }); alert(d.message); loadAdminLive(); } catch (e) { alert(e.message); } } }
         async function hvAddUser() { try { await hvApi("/api/users", { method: "POST", body: JSON.stringify({ name: auName.value, email: auEmail.value, phone: auPhone.value, role: auRole.value }) }); loadAdminLive(); } catch (e) { alert(e.message); } }
         async function hvDeleteUser(id) { if (confirm("Delete this user?")) { await hvApi("/api/users/" + id, { method: "DELETE" }); loadAdminLive(); } }
         async function hvAddDoctor() { await hvApi("/api/doctors", { method: "POST", body: JSON.stringify({ name: adName.value, specialty: adSpec.value, hospital: adHosp.value }) }); loadAdminLive(); }
@@ -8363,9 +8427,47 @@
             });
             mainLang.addEventListener("change", function () { navLang.value = mainLang.value; });
         })();
+
+        function hvHandleGoogleAuthReturn() {
+            var params = new URLSearchParams(window.location.search);
+            var message = document.getElementById("googleAuthMessage");
+            var errors = {
+                not_configured: "Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your environment.",
+                authorization_failed: "Google sign-in was cancelled or could not be completed. Please try again.",
+                email_unverified: "Google could not verify this email address. Please use a verified Google account.",
+                account_unavailable: "This account is pending approval or unavailable. Please contact a Healvia administrator.",
+                account_pending: "Your account is waiting for Admin approval. You can sign in after approval.",
+                admin_not_authorized: "This Google account is not authorized as a Healvia Admin.",
+                role_mismatch: "This account has a different type. Please choose the matching account type.",
+                invalid_role: "Please choose a valid account type and try again."
+            };
+            var error = params.get("google_error");
+            if (error) {
+                if (message) message.textContent = errors[error] || "Google sign-in could not be completed.";
+                window.history.replaceState(null, "", window.location.pathname);
+                return;
+            }
+            if (params.get("google_auth") !== "success") return;
+
+            (async function () {
+                try {
+                    var result = await hvApi("/api/me");
+                    if (!result.user) throw new Error("Google sign-in did not create an active Healvia session. Please try again.");
+                    HV_USER = result.user;
+                    localStorage.setItem("healviaUser", JSON.stringify(result.user));
+                    hvSyncNav();
+                    showPage(HV_ROLE_PAGE[result.user.role] || "patient");
+                } catch (e) {
+                    if (message) message.textContent = e.message;
+                } finally {
+                    window.history.replaceState(null, "", window.location.pathname);
+                }
+            })();
+        }
+        hvHandleGoogleAuthReturn();
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
-    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js";document.body.appendChild(x);})();</script>
+    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=7";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=6";document.body.appendChild(y);})();</script>
 </body>
 

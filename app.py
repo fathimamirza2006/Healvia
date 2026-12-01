@@ -1,10 +1,13 @@
-from flask import Flask, render_template, request, jsonify, session
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from werkzeug.security import generate_password_hash, check_password_hash
+from authlib.integrations.base_client.errors import OAuthError
+from authlib.integrations.flask_client import OAuth
 import sqlite3
 from datetime import datetime
 import math
 import os
 import re
+import secrets
 import tempfile
 
 from dotenv import load_dotenv
@@ -30,6 +33,18 @@ if IS_PROD and not app.secret_key:
     raise RuntimeError("Set the SECRET_KEY environment variable before running in production.")
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=IS_PROD, MAX_CONTENT_LENGTH=10 * 1024 * 1024)
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "").strip()
+HEALVIA_ADMIN_EMAIL = os.getenv("HEALVIA_ADMIN_EMAIL", "").strip().lower()
+oauth = OAuth(app)
+oauth.register(
+    name="google",
+    client_id=GOOGLE_CLIENT_ID or None,
+    client_secret=GOOGLE_CLIENT_SECRET or None,
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    client_kwargs={"scope": "openid email profile"},
+)
 if IS_PROD:  # running behind Render/Railway/Nginx: trust the proxy headers (https, client IP)
     from werkzeug.middleware.proxy_fix import ProxyFix
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
@@ -998,6 +1013,8 @@ def init_v2_database():
     CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
         email TEXT UNIQUE NOT NULL, phone TEXT, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'patient',
         org_name TEXT, ref_id INTEGER, status TEXT DEFAULT 'Active', created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS admin_authorizations (email TEXT PRIMARY KEY, created_at TEXT NOT NULL,
+        authorized_by INTEGER, previous_role TEXT, previous_status TEXT);
     CREATE TABLE IF NOT EXISTS hospitals (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
         location TEXT, type TEXT, phone TEXT, email TEXT, status TEXT DEFAULT 'Active', created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS doctors (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
@@ -1095,8 +1112,49 @@ def init_v2_database():
 def current_user():
     uid = session.get("user_id")
     if not uid: return None
-    conn = get_db(); row = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone(); conn.close()
+    conn = get_db(); row = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if row and row["role"] == "admin" and not is_admin_account_authorized(row["email"], conn):
+        conn.close()
+        return None
+    conn.close()
     return dict(row) if row else None
+
+def is_admin_account_authorized(email, conn=None):
+    normalized_email = (email or "").strip().lower()
+    if not normalized_email:
+        return False
+    configured_admins = {
+        os.getenv("ADMIN_EMAIL", "").strip().lower(),
+        HEALVIA_ADMIN_EMAIL,
+    }
+    if normalized_email in configured_admins:
+        return True
+    if DEMO_MODE and normalized_email == "admin@example.com":
+        return True
+    owns_connection = conn is None
+    if owns_connection:
+        conn = get_db()
+    try:
+        return conn.execute(
+            "SELECT 1 FROM admin_authorizations WHERE email=?",
+            (normalized_email,),
+        ).fetchone() is not None
+    finally:
+        if owns_connection:
+            conn.close()
+
+def is_google_admin_authorized(email, conn):
+    normalized_email = (email or "").strip().lower()
+    return bool(
+        normalized_email
+        and (
+            (HEALVIA_ADMIN_EMAIL and normalized_email == HEALVIA_ADMIN_EMAIL)
+            or conn.execute(
+                "SELECT 1 FROM admin_authorizations WHERE email=?",
+                (normalized_email,),
+            ).fetchone()
+        )
+    )
 
 def public_user(u):
     return {k: u.get(k) for k in ("id","name","email","phone","role","org_name","ref_id","status")} if u else None
@@ -1108,6 +1166,8 @@ def require_role(*roles):
             u = current_user()
             if not u: return jsonify({"success": False, "message": "Please login first."}), 401
             if roles and u["role"] not in roles: return jsonify({"success": False, "message": "Not allowed for your role."}), 403
+            if u["role"] == "admin" and not is_admin_account_authorized(u["email"]):
+                return jsonify({"success": False, "message": "This Admin account is no longer authorized."}), 403
             return fn(*a, **kw)
         return wrapped
     return deco
@@ -1116,6 +1176,9 @@ def require_role(*roles):
 def api_login():
     d = request.get_json(silent=True) or {}
     email = (d.get("email") or "").strip().lower(); pw = d.get("password") or ""
+    requested_role = (d.get("role") or "").strip().lower()
+    if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
+        return jsonify({"success": False, "message": "Please choose a valid account type."}), 400
     conn = get_db(); row = conn.execute("SELECT * FROM users WHERE LOWER(email)=?", (email,)).fetchone(); conn.close()
     if not row or not check_password_hash(row["password_hash"], pw):
         return jsonify({"success": False, "message": "Invalid email or password. If you are new, please register first."}), 401
@@ -1124,14 +1187,100 @@ def api_login():
         return jsonify({"success": False, "message": "Your account is waiting for Admin approval. Please try again after the Admin approves your registration."}), 403
     if u.get("status") in ("Rejected", "Suspended"):
         return jsonify({"success": False, "message": "Your account was not approved. Please contact the Admin."}), 403
+    if u["role"] == "admin" and not is_admin_account_authorized(u["email"]):
+        return jsonify({"success": False, "message": "This Admin account is not authorized. Contact an Admin."}), 403
+    if requested_role == "admin" and u["role"] != "admin":
+        return jsonify({"success": False, "message": "This account does not have Admin access. Use the authorized Google account or contact an Admin."}), 403
+    if requested_role and requested_role != u["role"]:
+        return jsonify({"success": False, "message": "This email belongs to a " + u["role"] + " account. Choose that account type instead."}), 403
     session["user_id"] = u["id"]
     return jsonify({"success": True, "user": public_user(u)})
+
+@app.route("/auth/google")
+def google_login():
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        return redirect(url_for("home", google_error="not_configured"))
+    requested_role = (request.args.get("role") or "").strip().lower()
+    if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
+        return redirect(url_for("home", google_error="invalid_role"))
+    session.pop("google_requested_role", None)
+    if requested_role:
+        session["google_requested_role"] = requested_role
+    redirect_uri = GOOGLE_REDIRECT_URI or url_for("google_callback", _external=True)
+    return oauth.google.authorize_redirect(redirect_uri)
+
+@app.route("/auth/google/callback")
+def google_callback():
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        return redirect(url_for("home", google_error="not_configured"))
+    try:
+        token = oauth.google.authorize_access_token()
+    except OAuthError:
+        session.pop("google_requested_role", None)
+        return redirect(url_for("home", google_error="authorization_failed"))
+
+    requested_role = session.pop("google_requested_role", None)
+    if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
+        return redirect(url_for("home", google_error="invalid_role"))
+    userinfo = token.get("userinfo")
+    email = (userinfo.get("email") or "").strip().lower() if userinfo else ""
+    if not email or userinfo.get("email_verified") is not True:
+        return redirect(url_for("home", google_error="email_unverified"))
+
+    name = (userinfo.get("name") or "").strip() or email.split("@", 1)[0]
+    conn = get_db()
+    try:
+        is_authorized_admin = is_google_admin_authorized(email, conn)
+        if requested_role == "admin" and not is_authorized_admin:
+            return redirect(url_for("home", google_error="admin_not_authorized"))
+        row = conn.execute("SELECT * FROM users WHERE LOWER(email)=?", (email,)).fetchone()
+        if row:
+            user = dict(row)
+            if is_authorized_admin:
+                conn.execute("UPDATE users SET role='admin', status='Active' WHERE id=?", (user["id"],))
+                conn.commit()
+                user["role"] = "admin"
+                user["status"] = "Active"
+            elif user["role"] == "admin":
+                return redirect(url_for("home", google_error="admin_not_authorized"))
+            elif user.get("status") in ("Pending", "Rejected", "Suspended"):
+                return redirect(url_for("home", google_error="account_unavailable"))
+            if requested_role == "admin" and user["role"] != "admin":
+                return redirect(url_for("home", google_error="admin_not_authorized"))
+            if requested_role and requested_role != user["role"]:
+                return redirect(url_for("home", google_error="role_mismatch"))
+        else:
+            role = "admin" if is_authorized_admin else (requested_role or "patient")
+            status = "Pending" if role in ("hospital", "pharmacy") else "Active"
+            conn.execute(
+                """INSERT INTO users(name,email,phone,password_hash,role,org_name,status,created_at)
+                   VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING""",
+                (name, email, "", generate_password_hash(secrets.token_urlsafe(48)),
+                 role, None, status, datetime.now().isoformat(timespec="seconds")),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM users WHERE LOWER(email)=?", (email,)).fetchone()
+            user = dict(row) if row else None
+    finally:
+        conn.close()
+
+    if not user:
+        return redirect(url_for("home", google_error="account_unavailable"))
+    if user.get("status") in ("Pending", "Rejected", "Suspended"):
+        error = "account_pending" if user.get("status") == "Pending" else "account_unavailable"
+        return redirect(url_for("home", google_error=error))
+
+    session.clear()
+    session["user_id"] = user["id"]
+    return redirect(url_for("home", google_auth="success"))
 
 @app.route("/api/auth/register", methods=["POST"])
 def api_register():
     d = request.get_json(silent=True) or {}
     name = (d.get("name") or "").strip(); email = (d.get("email") or "").strip().lower()
     pw = d.get("password") or ""; role = d.get("role") or "patient"
+    if role == "admin":
+        return jsonify({"success": False, "message": "Admin registration is restricted. Contact an Admin."}), 403
     if role not in ("patient","pharmacy","hospital"): role = "patient"
     if not name or not email or len(pw) < 6:
         return jsonify({"success": False, "message": "Name, email and a 6+ character password are required."}), 400
@@ -1186,6 +1335,92 @@ def api_users():
     rows = c.execute("SELECT id,name,email,phone,role,status,created_at FROM users ORDER BY id DESC").fetchall()
     conn.close(); return jsonify({"success": True, "users": [dict(r) for r in rows]})
 
+@app.route("/api/admin/authorizations", methods=["GET", "POST"])
+@require_role("admin")
+def api_admin_authorizations():
+    conn = get_db()
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        email = (data.get("email") or "").strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            conn.close()
+            return jsonify({"success": False, "message": "Enter a valid email address."}), 400
+        if email in {HEALVIA_ADMIN_EMAIL, os.getenv("ADMIN_EMAIL", "").strip().lower()}:
+            conn.close()
+            return jsonify({"success": False, "message": "This email is already configured as an Admin."}), 409
+        if conn.execute("SELECT 1 FROM admin_authorizations WHERE email=?", (email,)).fetchone():
+            conn.close()
+            return jsonify({"success": False, "message": "This email is already authorized."}), 409
+
+        existing_user = conn.execute(
+            "SELECT role, status FROM users WHERE LOWER(email)=?",
+            (email,),
+        ).fetchone()
+        conn.execute(
+            """INSERT INTO admin_authorizations(email, created_at, authorized_by, previous_role, previous_status)
+               VALUES(?,?,?,?,?)""",
+            (
+                email,
+                datetime.now().isoformat(timespec="seconds"),
+                current_user()["id"],
+                existing_user["role"] if existing_user else None,
+                existing_user["status"] if existing_user else None,
+            ),
+        )
+        conn.commit()
+        conn.close()
+        return jsonify({"success": True, "message": "Google Admin access authorized for " + email + "."})
+
+    authorizations = conn.execute(
+        "SELECT email, created_at FROM admin_authorizations ORDER BY email"
+    ).fetchall()
+    conn.close()
+    return jsonify({
+        "success": True,
+        "bootstrap_email": HEALVIA_ADMIN_EMAIL,
+        "authorizations": [dict(row) for row in authorizations],
+    })
+
+@app.route("/api/admin/authorizations/<path:email>", methods=["DELETE"])
+@require_role("admin")
+def api_revoke_admin_authorization(email):
+    normalized_email = (email or "").strip().lower()
+    if normalized_email in {HEALVIA_ADMIN_EMAIL, os.getenv("ADMIN_EMAIL", "").strip().lower()}:
+        return jsonify({"success": False, "message": "Configured Admin access cannot be revoked here."}), 409
+    actor = current_user()
+    if actor and normalized_email == actor["email"].strip().lower():
+        return jsonify({"success": False, "message": "You cannot revoke your own Admin authorization."}), 409
+
+    conn = get_db()
+    authorization = conn.execute(
+        "SELECT previous_role, previous_status FROM admin_authorizations WHERE email=?",
+        (normalized_email,),
+    ).fetchone()
+    if not authorization:
+        conn.close()
+        return jsonify({"success": False, "message": "Admin authorization not found."}), 404
+
+    conn.execute("DELETE FROM admin_authorizations WHERE email=?", (normalized_email,))
+    user = conn.execute(
+        "SELECT id, role FROM users WHERE LOWER(email)=?",
+        (normalized_email,),
+    ).fetchone()
+    if user and user["role"] == "admin":
+        previous_role = authorization["previous_role"]
+        if previous_role not in ("patient", "pharmacy", "hospital"):
+            previous_role = "patient"
+        previous_status = authorization["previous_status"]
+        if previous_role == "patient":
+            previous_status = "Active"
+        elif previous_status not in ("Active", "Pending", "Rejected", "Suspended"):
+            previous_status = "Pending"
+        conn.execute(
+            "UPDATE users SET role=?, status=? WHERE id=?",
+            (previous_role, previous_status, user["id"]),
+        )
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "message": "Admin authorization revoked."})
 
 @app.route("/api/users/<int:uid>/approve", methods=["PATCH"])
 @require_role("admin")
@@ -1431,11 +1666,8 @@ out center tags;"""
                 tags = el.get("tags") or {}
                 if tags.get("amenity") == "doctors":
                     tags["amenity"] = "clinic"
-            hidden = reported_closed()
             before = len(elements)
-            elements = [e for e in elements if not looks_closed(e.get("tags")) and f"{e.get('type')}/{e.get('id')}" not in hidden]
-            for e in elements:
-                e["key"] = f"{e.get('type')}/{e.get('id')}"
+            elements = filter_reviewed_facilities(elements)
             return jsonify({"success": True, "elements": elements, "count": len(elements), "removed_closed": before - len(elements), "source": url})
         except Exception as e:
             last_error = e
@@ -1461,7 +1693,11 @@ out center tags;"""
                     if haversine_km(lat, lng, elat, elng) * 1000 > radius * 1.3:
                         continue
                     name = item.get("name") or (item.get("display_name", "").split(",")[0]) or amenity.title()
-                    elements.append({"type": item.get("osm_type", "node"), "lat": elat, "lon": elng,
+                    osm_type = item.get("osm_type") or "node"
+                    osm_id = item.get("osm_id")
+                    elements.append({"type": osm_type, "id": osm_id,
+                                     "key": f"{osm_type}/{osm_id}" if osm_id is not None else None,
+                                     "lat": elat, "lon": elng,
                                      "tags": {"amenity": amenity, "name": name}})
             _time.sleep(0.3)
         if elements:
@@ -1473,7 +1709,10 @@ out center tags;"""
                 seen[a] = seen.get(a, 0) + 1
                 if seen[a] <= 20:
                     capped.append(e)
-            return jsonify({"success": True, "elements": capped, "count": len(capped), "source": "openstreetmap-nominatim"})
+            before = len(capped)
+            capped = filter_reviewed_facilities(capped)
+            return jsonify({"success": True, "elements": capped, "count": len(capped),
+                            "removed_closed": before - len(capped), "source": "openstreetmap-nominatim"})
     except Exception as e:
         last_error = e
     # Fallback: pharmacies registered in Healvia's own database (nearest first)
@@ -1484,10 +1723,12 @@ out center tags;"""
         for r in rows:
             d = haversine_km(lat, lng, r["latitude"], r["longitude"])
             elements.append((d, {
-                "type": "node", "lat": r["latitude"], "lon": r["longitude"],
+                "type": "healvia_pharmacy", "id": r["id"], "key": f"healvia_pharmacy/{r['id']}",
+                "lat": r["latitude"], "lon": r["longitude"],
                 "tags": {"amenity": "pharmacy", "name": r["name"], "phone": r["phone"] or ""}}))
         elements.sort(key=lambda x: x[0])
         elements = [e for _, e in elements[:15]]
+        elements = filter_reviewed_facilities(elements)
         if elements:
             return jsonify({"success": True, "elements": elements, "count": len(elements),
                             "source": "healvia-database", "note": "Live map service unreachable; showing Healvia-registered pharmacies."})
@@ -1575,25 +1816,215 @@ def init_reports():
     conn = get_db()
     conn.execute("CREATE TABLE IF NOT EXISTS facility_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, osm_key TEXT NOT NULL, "
                  "name TEXT, reporter TEXT, created_at TEXT, UNIQUE(osm_key, reporter))")
+    conn.execute("""CREATE TABLE IF NOT EXISTS facility_reviews (
+        osm_key TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('pending', 'hidden', 'dismissed')),
+        reviewed_report_count INTEGER NOT NULL DEFAULT 0,
+        reported_at TEXT NOT NULL,
+        reviewed_at TEXT,
+        reviewed_by INTEGER,
+        notification_id INTEGER
+    )""")
+    old_reports = conn.execute(
+        """SELECT osm_key, MAX(name) AS name, COUNT(DISTINCT reporter) AS report_count,
+                  MIN(created_at) AS reported_at
+           FROM facility_reports GROUP BY osm_key HAVING COUNT(DISTINCT reporter) >= 2"""
+    ).fetchall()
+    for report in old_reports:
+        cur = conn.execute(
+            """INSERT OR IGNORE INTO facility_reviews(osm_key,name,status,reported_at)
+               VALUES(?,?,'pending',?)""",
+            (report["osm_key"], report["name"] or report["osm_key"], report["reported_at"] or datetime.now().isoformat(timespec="seconds")),
+        )
+        if cur.rowcount:
+            notification_id = _create_facility_admin_notification(
+                conn, report["name"] or report["osm_key"], report["report_count"]
+            )
+            conn.execute(
+                "UPDATE facility_reviews SET notification_id=? WHERE osm_key=?",
+                (notification_id, report["osm_key"]),
+            )
     conn.commit(); conn.close()
+
+def _create_facility_admin_notification(conn, name, report_count):
+    now = datetime.now().isoformat(timespec="seconds")
+    cursor = conn.execute(
+        """INSERT INTO notifications(title,message,type,date,status,target_role,created_at)
+           VALUES(?,?,?,?,?,?,?)""",
+        (
+            "Facility closure report needs review",
+            f'{name} has received {report_count} reports as closed. Please verify it in the Admin dashboard.',
+            "Facility report",
+            now.replace("T", " "),
+            "Unread",
+            "admin",
+            now,
+        ),
+    )
+    return cursor.lastrowid
 
 def reported_closed():
     conn = get_db()
-    rows = conn.execute("SELECT osm_key FROM facility_reports GROUP BY osm_key HAVING COUNT(*) >= 2").fetchall(); conn.close()
+    rows = conn.execute("SELECT osm_key FROM facility_reviews WHERE status='hidden'").fetchall()
+    conn.close()
     return {r[0] for r in rows}
+
+def filter_reviewed_facilities(elements):
+    hidden = reported_closed()
+    visible = []
+    for element in elements:
+        key = element.get("key")
+        if not key and element.get("type") is not None and element.get("id") is not None:
+            key = f"{element['type']}/{element['id']}"
+            element["key"] = key
+        if looks_closed(element.get("tags")) or (key and key in hidden):
+            continue
+        visible.append(element)
+    return visible
 
 @app.route("/api/facility/report", methods=["POST"])
 def api_report_facility():
     d = request.get_json(silent=True) or {}
     key = (d.get("key") or "").strip()[:60]
-    if not key or "/" not in key:
+    if not re.fullmatch(r"(?:node|way|relation|healvia_pharmacy)/\d+", key):
         return jsonify({"success": False, "message": "This place cannot be reported."}), 400
-    who = (current_user() or {}).get("id") or request.remote_addr or "anon"
+    user = current_user()
+    if user:
+        reporter = "user:" + str(user["id"])
+    else:
+        token = session.get("facility_reporter_token")
+        if not token:
+            token = secrets.token_urlsafe(24)
+            session["facility_reporter_token"] = token
+        reporter = "session:" + token
+
     conn = get_db()
-    conn.execute("INSERT OR IGNORE INTO facility_reports(osm_key,name,reporter,created_at) VALUES(?,?,?,?)",
-                 (key, (d.get("name") or "")[:120], str(who), datetime.now().isoformat(timespec="seconds")))
-    conn.commit(); conn.close()
-    return jsonify({"success": True, "message": "Thank you. A place reported closed by 2 different people is hidden from the map."})
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        now = datetime.now().isoformat(timespec="seconds")
+        conn.execute(
+            "INSERT OR IGNORE INTO facility_reports(osm_key,name,reporter,created_at) VALUES(?,?,?,?)",
+            (key, (d.get("name") or "")[:120], reporter, now),
+        )
+        count = conn.execute(
+            "SELECT COUNT(DISTINCT reporter) FROM facility_reports WHERE osm_key=?",
+            (key,),
+        ).fetchone()[0]
+        review = conn.execute(
+            "SELECT * FROM facility_reviews WHERE osm_key=?",
+            (key,),
+        ).fetchone()
+        name = (d.get("name") or "").strip()[:120] or key
+        should_notify = False
+
+        if review and review["status"] == "hidden":
+            message = "This facility has already been verified and hidden by an Admin."
+        elif review and review["status"] == "pending":
+            conn.execute("UPDATE facility_reviews SET name=? WHERE osm_key=?", (name, key))
+            message = "Report received. This facility is awaiting Admin review and remains visible."
+        else:
+            previous_count = review["reviewed_report_count"] if review else 0
+            new_report_count = count - previous_count
+            if new_report_count >= 2:
+                if review:
+                    conn.execute(
+                        """UPDATE facility_reviews SET name=?, status='pending', reported_at=?,
+                           reviewed_at=NULL, reviewed_by=NULL WHERE osm_key=?""",
+                        (name, now, key),
+                    )
+                else:
+                    conn.execute(
+                        """INSERT INTO facility_reviews(osm_key,name,status,reported_at)
+                           VALUES(?,?,'pending',?)""",
+                        (key, name, now),
+                    )
+                notification_id = _create_facility_admin_notification(conn, name, new_report_count)
+                conn.execute(
+                    "UPDATE facility_reviews SET notification_id=? WHERE osm_key=?",
+                    (notification_id, key),
+                )
+                should_notify = True
+                message = "Two different users reported this facility. An Admin has been notified; it remains visible until reviewed."
+            else:
+                message = "Report received. The facility remains visible; an Admin review is requested after a second user's report."
+                if new_report_count > 0:
+                    message = f"Report received ({new_report_count} of 2). The facility remains visible until Admin review."
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+    return jsonify({"success": True, "message": message, "review_requested": should_notify})
+
+@app.route("/api/admin/facility-reports", methods=["GET", "PATCH"])
+@require_role("admin")
+def api_admin_facility_reports():
+    conn = get_db()
+    if request.method == "GET":
+        rows = conn.execute(
+            """SELECT f.osm_key, f.name, f.status, f.reported_at, f.reviewed_at,
+                      (SELECT COUNT(DISTINCT r.reporter) FROM facility_reports r
+                       WHERE r.osm_key=f.osm_key) - f.reviewed_report_count AS report_count
+               FROM facility_reviews f WHERE f.status IN ('pending','hidden')
+               ORDER BY CASE f.status WHEN 'pending' THEN 0 ELSE 1 END, f.reported_at"""
+        ).fetchall()
+        conn.close()
+        reviews = [dict(row) for row in rows]
+        return jsonify({
+            "success": True,
+            "pending": [row for row in reviews if row["status"] == "pending"],
+            "hidden": [row for row in reviews if row["status"] == "hidden"],
+        })
+
+    data = request.get_json(silent=True) or {}
+    key = (data.get("key") or "").strip()
+    action = (data.get("action") or "").strip().lower()
+    if not re.fullmatch(r"(?:node|way|relation|healvia_pharmacy)/\d+", key):
+        conn.close()
+        return jsonify({"success": False, "message": "This place cannot be reviewed."}), 400
+    if action not in ("hide", "dismiss", "restore"):
+        conn.close()
+        return jsonify({"success": False, "message": "Choose hide, dismiss, or restore."}), 400
+
+    review = conn.execute("SELECT * FROM facility_reviews WHERE osm_key=?", (key,)).fetchone()
+    if not review:
+        conn.close()
+        return jsonify({"success": False, "message": "Facility report not found."}), 404
+    expected_status = "hidden" if action == "restore" else "pending"
+    if review["status"] != expected_status:
+        conn.close()
+        return jsonify({"success": False, "message": "This facility report has already been reviewed."}), 409
+
+    now = datetime.now().isoformat(timespec="seconds")
+    report_count = conn.execute(
+        "SELECT COUNT(DISTINCT reporter) FROM facility_reports WHERE osm_key=?",
+        (key,),
+    ).fetchone()[0]
+    new_status = "hidden" if action == "hide" else "dismissed"
+    if action == "restore":
+        new_status = "dismissed"
+    actor = current_user()
+    conn.execute(
+        """UPDATE facility_reviews SET status=?, reviewed_report_count=?, reviewed_at=?,
+           reviewed_by=?, notification_id=NULL WHERE osm_key=?""",
+        (new_status, report_count, now, actor["id"], key),
+    )
+    if review["notification_id"]:
+        conn.execute(
+            "UPDATE notifications SET status='Read' WHERE id=?",
+            (review["notification_id"],),
+        )
+    conn.commit()
+    conn.close()
+    messages = {
+        "hide": "Facility confirmed closed and hidden from maps for all users.",
+        "dismiss": "Report dismissed. The facility remains visible.",
+        "restore": "Facility restored to maps for all users.",
+    }
+    return jsonify({"success": True, "message": messages[action]})
 
 
 # ==================================================

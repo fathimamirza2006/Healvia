@@ -199,8 +199,13 @@
   };
   window.reportClosed = async function (i) {
     var it = nearbyItems[i]; if (!it || !it.key) return;
-    if (!confirm('Report "' + it.name + '" as permanently closed?')) return;
-    try { var r = await fetch("/api/facility/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: it.key, name: it.name }) }), d = await r.json(); alert(d.message); } catch (e) { alert("Could not send the report. Try again."); }
+    if (!confirm('Report "' + it.name + '" as closed? Two different reports notify an Admin. The place stays visible until reviewed.')) return;
+    try {
+      var r = await fetch("/api/facility/report", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: it.key, name: it.name }) });
+      var d = await r.json();
+      if (!r.ok || !d.success) throw new Error(d.message || "Could not send the report.");
+      alert(d.message);
+    } catch (e) { alert(e.message || "Could not send the report. Try again."); }
   };
   /* hide one-click demo logins unless the server is in demo mode */
   fetch("/api/config").then(function (r) { return r.json(); }).then(function (c) { if (!c.demo) document.querySelectorAll(".qa").forEach(function (x) { x.style.display = "none"; }); }).catch(function () {});
