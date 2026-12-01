@@ -82,6 +82,74 @@ environment settings for deployment. Keep OAuth credentials blank in
 ## Tech
 Flask • SQLite • Leaflet/OpenStreetMap + Overpass API • Gemini (optional voice transcription)
 
+## FastAPI and React migration preview
+The existing Flask app remains the working, feature-complete version while the
+migration is in progress. The React/FastAPI preview now includes account
+registration and sign-in, conservative symptom guidance, nearby-care search,
+pharmacy inventory and medicine availability, appointment requests, medicine
+orders, private patient health records, health schemes, notifications,
+provider approvals, care-directory management, support tickets and the
+consent-gated support assistant. Admin tools include user approvals, facility
+closure review, scheme and notification management, SMS settings, and Google
+Admin authorization. Google sign-in and SMS delivery require provider
+configuration; automatic SMS remains disabled unless explicitly enabled.
+Inbound SMS and legacy SQLite data migration are not included. Both apps use
+separate databases: the new PostgreSQL schema is empty until data is
+deliberately migrated. Continue using the Flask app for features not yet
+available in the new preview.
+
+To try the new backend locally, install PostgreSQL and create an empty
+`healvia_dev` database. Set `HEALVIA_DATABASE_URL` in `.env`, for example:
+
+```text
+HEALVIA_DATABASE_URL=postgresql+psycopg://postgres:YOUR_LOCAL_PASSWORD@localhost:5432/healvia_dev
+```
+
+Then apply the initial schema and start the API in one terminal:
+
+```powershell
+myvenv\Scripts\alembic.exe upgrade head
+myvenv\Scripts\uvicorn.exe backend.healvia_api.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, start the React development server:
+
+```powershell
+npm --prefix frontend install
+npm --prefix frontend run dev
+```
+
+Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+The frontend proxies API requests to the local FastAPI server. The initial
+migration creates an empty PostgreSQL schema; it does not copy or alter the
+existing SQLite records. Back up the SQLite database before any future data
+migration.
+
+On the first FastAPI startup, a configured `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` create the initial Admin account if it does not already exist.
+Set both values in `.env`; do not share or commit them.
+
+Optional integrations:
+- **Google sign-in:** keep `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
+  `.env`, add `http://127.0.0.1:8000/api/auth/google/callback` as an authorized
+  redirect URI in Google Cloud, and set
+  `HEALVIA_GOOGLE_REDIRECT_URI` to that exact URI. `GOOGLE_REDIRECT_URI` remains
+  the callback setting for the existing Flask app. Set `HEALVIA_FRONTEND_URL`
+  to the React app's origin (normally `http://localhost:5173`).
+- **Voice transcription:** requires `GEMINI_API_KEY`. The user must explicitly
+  consent before a recording is sent to Google Gemini; recordings are size
+  limited and temporary uploaded files are deleted after transcription. The
+  symptom rules remain limited and English-keyword-based, not a diagnosis.
+- **AI support assistant:** disabled by default; set
+  `HEALVIA_SUPPORT_AI_ENABLED=true` only after reviewing the provider's billing
+  and privacy terms. Users must consent before an app-use question is sent to
+  Google. Medical questions are redirected and are not sent to the model.
+- **SMS:** configure `SMS_PROVIDER` and the matching Fast2SMS or Twilio
+  credentials. The React Admin page sends a test only when an Admin clicks the
+  button; test messages may use paid credits. Automated notices are disabled
+  by default; set `HEALVIA_AUTO_SMS_ENABLED=true` only after verifying delivery
+  and costs. The React/FastAPI preview does not accept inbound SMS.
+
 ## Run locally (any browser)
 ```
 pip install -r requirements.txt
@@ -107,7 +175,8 @@ admin@example.com / admin123, patient@example.com / patient123, hospital@example
 - When a patient books an appointment, the **hospital** gets an in-app notification (toast + Messages badge, refreshed every 12 s) and an SMS. The patient is notified when it is confirmed or cancelled. Medicine orders notify the **pharmacy**, and the patient when the order status changes.
 - Appointments reach a hospital only when the doctor's *Hospital* field matches the hospital's name. Pick the hospital from the dropdown when adding doctors.
 - **Support**: patients and hospitals send tickets from their Support page. The admin sees and resolves them (Admin > Support).
-- **SMS gateway (outgoing)**: set `FAST2SMS_API_KEY` (India, Quick SMS route, needs wallet credit) and open Admin > Settings > *Send test SMS* to check it; every attempt is logged there with its result. Hospitals and patients must save their real phone number in Profile to receive SMS. Alternatively set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` to send real SMS. For inbound SMS, set your Twilio number's webhook to `https://YOUR-SITE/api/sms/incoming`. People can then text symptoms for urgency guidance, or `MED paracetamol` to find a pharmacy. In India, commercial SMS needs DLT registration; a Twilio trial account can only message verified numbers.
+- **AI support assistant (optional)**: the Support page can answer app-use questions using Healvia's help information through Gemini 3.8 Flash, in English, Hindi, Kannada, Tamil, or Telugu. It is not a custom-trained model and must not be used for medical advice; symptom questions are kept away from Google and redirected to the existing Symptom Triage guidance. If the answer is uncertain, it creates an Admin ticket. The assistant is disabled by default; set `GEMINI_API_KEY` and `HEALVIA_SUPPORT_AI_ENABLED=true` only after checking the Google AI Studio project's billing tier. Google's free tier currently lists token input/output as free but has limited quotas; if a project has paid billing enabled, usage may be chargeable. Google says free-tier content may be used to improve its products. Users must consent before a question is sent, and should not include personal or medical details. The assistant needs an internet connection; it is not an offline service. If unavailable, use the existing FAQ and support-ticket flow.
+- **SMS gateway**: choose `SMS_PROVIDER=fast2sms` or `SMS_PROVIDER=twilio` in `.env` (or use `auto` to select a configured provider). Fast2SMS Quick SMS is suitable for India and requires an API key and wallet credit. Twilio requires `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM`. Restart the server after changing environment variables, then open Admin > Settings and use *Send test SMS* with a phone that can receive messages; attempts and provider errors are logged there. The test form's number is only for a test; automatic SMS uses saved profile numbers. Automatic messages go to hospitals for appointment requests, patients for appointment/order status changes, and active Admins for new support tickets or when two distinct users trigger a facility closure review. For inbound SMS, use an inbound-capable provider; the existing endpoint accepts Twilio webhooks at `https://YOUR-SITE/api/sms/incoming` (public HTTPS required). People can text symptoms for basic urgency guidance, `MED <medicine>` to look up pharmacy-reported availability, or `HELP` for instructions. Fast2SMS supports outbound SMS and delivery reports, not the incoming-message webhook. In India, commercial SMS may require DLT registration; Twilio trial accounts restrict custom messages.
 
 ## Opening the page outside Flask ("external preview" / Live Server)
 Use `Start Healvia.bat` on Windows, or run `python app.py`, then open
