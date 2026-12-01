@@ -194,6 +194,21 @@ class FastApiTriageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["level"], "urgent")
 
+    def test_selected_regional_language_is_used_for_triage_guidance(self):
+        response = self.client.post(
+            "/api/triage",
+            json={
+                "symptoms": [],
+                "details": "मुझे सीने में दर्द है",
+                "language": "Hindi",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["level"], "urgent")
+        self.assertEqual(response.json()["language"], "Hindi")
+        self.assertIn("तत्काल", response.json()["urgency"])
+
     def test_consultation_symptom_is_not_presented_as_urgent(self):
         response = self.assess("I have a fever")
 

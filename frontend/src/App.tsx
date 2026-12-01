@@ -179,7 +179,7 @@ function App() {
     setTriageError('')
     setTriageResult(null)
     try {
-      setTriageResult(await assessSymptoms(symptomDetails))
+      setTriageResult(await assessSymptoms(symptomDetails, triageLanguage))
     } catch (requestError: unknown) {
       setTriageError(
         requestError instanceof Error
@@ -436,13 +436,17 @@ function App() {
             <p className="eyebrow"><span aria-hidden="true" /> Safety-first symptom guidance</p>
             <h2 id="triage-title">Describe what you’re experiencing.</h2>
             <p>
-              This limited, rule-based checker can suggest when to seek care.
-              It cannot diagnose a condition or rule out an emergency.
+              Local phrase-based NLP supports a limited symptom vocabulary in
+              English, Hindi, Kannada, Marathi, Tamil, and Telugu. It is not a
+              trained or clinically validated ML model, cannot diagnose, and
+              cannot rule out an emergency.
             </p>
           </div>
           <form className="triage-card" onSubmit={handleTriage}>
             <label htmlFor="symptom-details">What symptoms are concerning you?</label>
-            <label className="triage-language-label" htmlFor="triage-language">Voice language</label>
+            <label className="triage-language-label" htmlFor="triage-language">
+              Symptom language (typed and voice)
+            </label>
             <select
               id="triage-language"
               className="triage-language"
@@ -491,7 +495,7 @@ function App() {
             </div>
             {voiceError && <p className="form-message error" role="alert">{voiceError}</p>}
             <div className="triage-actions">
-              <p>Voice transcription can use the selected language; triage keywords and guidance are English-only. For emergencies, contact local emergency services now.</p>
+              <p>Typed symptoms are analyzed locally. Voice transcription is a separate optional feature and may use Google Gemini with your consent. For emergencies, contact local emergency services now.</p>
               <button
                 className="button button-primary"
                 type="submit"
@@ -505,6 +509,12 @@ function App() {
               <div className={`triage-result ${triageResult.level}`} role="status" aria-live="polite">
                 <p className="result-label">Guidance</p>
                 <h3>{triageResult.urgency}</h3>
+                {triageResult.recognized_symptoms_display.length > 0 && (
+                  <p>
+                    Recognized symptoms:{' '}
+                    {triageResult.recognized_symptoms_display.join(', ')}
+                  </p>
+                )}
                 <p>{triageResult.message}</p>
               </div>
             )}

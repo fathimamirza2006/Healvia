@@ -22,6 +22,9 @@ export type TriageResult = {
   message: string
   language: string
   symptoms: string[]
+  recognized_symptoms: string[]
+  recognized_symptoms_display: string[]
+  analysis_method: 'local_multilingual_phrase_nlp'
   details: string
 }
 

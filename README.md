@@ -75,7 +75,12 @@ environment settings for deployment. Keep OAuth credentials blank in
 - **Role-based login** (Flask sessions, hashed passwords) — each role lands on its own dashboard
 - **Homepage** with role selection, language support (English, Hindi, Kannada, Marathi, Tamil, Telugu), voice symptom input
 - **Nearby Healthcare** — live OpenStreetMap/Leaflet map with real hospitals, clinics & pharmacies (Overpass API), distance, directions & navigation
-- **AI Symptom Triage** with urgency levels and emergency (108) guidance
+- **Local multilingual symptom NLP** that recognizes a limited phrase
+  vocabulary in English, Hindi, Kannada, Marathi, Tamil, and Telugu; applies
+  conservative emergency/consultation rules; and returns localized guidance.
+  Typed symptom text is processed locally, without an AI provider. This is
+  phrase matching, not a trained ML model or clinically validated triage;
+  translations and coverage need review by fluent speakers and clinicians.
 - **Medicine Availability** search across registered pharmacies with stock status
 - **Appointments, Orders, Health Records, Schemes, Notifications** — all stored in SQLite and shared across roles (e.g. a patient order appears instantly in the pharmacy dashboard)
 
@@ -95,8 +100,9 @@ Admin authorization. Google sign-in and SMS delivery require provider
 configuration; automatic SMS remains disabled unless explicitly enabled.
 Inbound SMS and legacy SQLite data migration are not included. Both apps use
 separate databases: the new PostgreSQL schema is empty until data is
-deliberately migrated. Continue using the Flask app for features not yet
-available in the new preview.
+deliberately migrated. The triage implementation is a local multilingual NLP
+prototype, not a trained or clinically validated ML model. Continue using the
+Flask app for features not yet available in the new preview.
 
 To try the new backend locally, install PostgreSQL and create an empty
 `healvia_dev` database. Set `HEALVIA_DATABASE_URL` in `.env`, for example:
@@ -138,8 +144,8 @@ Optional integrations:
   to the React app's origin (normally `http://localhost:5173`).
 - **Voice transcription:** requires `GEMINI_API_KEY`. The user must explicitly
   consent before a recording is sent to Google Gemini; recordings are size
-  limited and temporary uploaded files are deleted after transcription. The
-  symptom rules remain limited and English-keyword-based, not a diagnosis.
+  limited and temporary uploaded files are deleted after transcription. Voice
+  transcription is separate from local multilingual typed-symptom NLP.
 - **AI support assistant:** disabled by default; set
   `HEALVIA_SUPPORT_AI_ENABLED=true` only after reviewing the provider's billing
   and privacy terms. Users must consent before an app-use question is sent to
