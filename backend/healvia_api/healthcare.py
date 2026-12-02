@@ -100,6 +100,7 @@ class SchemeCreate(BaseModel):
 
 
 class HealthRecordCreate(BaseModel):
+    patient_id: int = Field(gt=0)
     title: str = Field(min_length=1, max_length=200)
     record_type: str = Field(default="", max_length=100)
     date: str = Field(default="", max_length=30)
@@ -821,6 +822,10 @@ def create_user(
         raise HTTPException(status_code=400, detail="Choose a valid non-admin account type.")
     if not payload.name.strip():
         raise HTTPException(status_code=400, detail="Enter a name.")
+    if db.scalar(
+        select(User.id).where(func.lower(User.email) == email, User.role == role)
+    ) is not None:
+        raise HTTPException(status_code=409, detail=f"A {role.title()} account already exists for this email.")
     now = _now()
     organization = payload.name.strip()
     facility_id = None
@@ -864,7 +869,7 @@ def create_user(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Email already exists.")
+        raise HTTPException(status_code=409, detail=f"A {role.title()} account already exists for this email.")
     return {
         "success": True,
         "user": {
@@ -1056,45 +1061,134 @@ def create_scheme(
 
 @router.get("/records")
 def list_health_records(
-    user: PatientUser,
+    user: Annotated[User, Depends(require_roles("patient", "hospital"))],
     db: DatabaseSession,
 ) -> dict[str, object]:
-    rows = db.scalars(
-        select(HealthRecord)
-        .where(HealthRecord.patient_id == user.id)
-        .order_by(HealthRecord.id.desc())
-    ).all()
+    query = select(HealthRecord)
+    if user.role == "patient":
+        query = query.where(HealthRecord.patient_id == user.id)
+    else:
+        query = query.where(
+            func.lower(func.trim(HealthRecord.hospital_org))
+            == (user.org_name or "").strip().lower()
+        )
+    rows = db.scalars(query.order_by(HealthRecord.id.desc())).all()
     return {
         "success": True,
         "records": [
             {
                 "id": row.id,
+                "patient_id": row.patient_id,
+                "patient_name": row.patient_name,
                 "title": row.title,
                 "record_type": row.record_type,
                 "date": row.date,
                 "notes": row.notes,
+                "hospital": row.hospital_org,
             }
             for row in rows
         ],
     }
 
 
+@router.get("/records/patients")
+def list_hospital_record_patients(
+    user: Annotated[User, Depends(require_roles("hospital"))],
+    db: DatabaseSession,
+) -> dict[str, object]:
+    organization = (user.org_name or "").strip().lower()
+    appointment_match = (
+        select(Appointment.id)
+        .where(
+            func.lower(func.trim(Appointment.hospital)) == organization,
+            or_(
+                Appointment.patient_id == User.id,
+                func.lower(func.trim(Appointment.patient_name))
+                == func.lower(func.trim(User.name)),
+            ),
+        )
+        .exists()
+    )
+    record_match = (
+        select(HealthRecord.id)
+        .where(
+            HealthRecord.patient_id == User.id,
+            func.lower(func.trim(HealthRecord.hospital_org)) == organization,
+        )
+        .exists()
+    )
+    patients = db.scalars(
+        select(User)
+        .where(User.role == "patient", User.status == "Active")
+        .where(or_(appointment_match, record_match))
+        .order_by(User.name)
+    ).all()
+    return {
+        "success": True,
+        "patients": [{"id": patient.id, "name": patient.name} for patient in patients],
+    }
+
+
 @router.post("/records")
 def create_health_record(
     payload: HealthRecordCreate,
-    user: PatientUser,
+    user: Annotated[User, Depends(require_roles("hospital"))],
     db: DatabaseSession,
 ) -> dict[str, object]:
+    patient = db.scalar(
+        select(User).where(
+            User.id == payload.patient_id,
+            User.role == "patient",
+            User.status == "Active",
+        )
+    )
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found.")
+    organization = (user.org_name or "").strip()
+    has_relationship = db.scalar(
+        select(Appointment.id)
+        .where(
+            func.lower(func.trim(Appointment.hospital)) == organization.lower(),
+            or_(
+                Appointment.patient_id == patient.id,
+                func.lower(func.trim(Appointment.patient_name))
+                == func.lower(func.trim(patient.name)),
+            ),
+        )
+        .limit(1)
+    )
+    has_existing_record = db.scalar(
+        select(HealthRecord.id)
+        .where(
+            HealthRecord.patient_id == patient.id,
+            func.lower(func.trim(HealthRecord.hospital_org)) == organization.lower(),
+        )
+        .limit(1)
+    )
+    if not has_relationship and not has_existing_record:
+        raise HTTPException(status_code=403, detail="You can only record care for your hospital's patients.")
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Record title is required.")
     record = HealthRecord(
-        patient_id=user.id,
-        patient_name=user.name,
-        title=payload.title.strip(),
+        patient_id=patient.id,
+        patient_name=patient.name,
+        title=title,
         record_type=payload.record_type.strip(),
         date=payload.date.strip(),
         notes=payload.notes.strip(),
+        hospital_org=organization,
         created_at=_now(),
     )
     db.add(record)
+    _notify(
+        db,
+        "New health record",
+        f"{organization} added a health record to your account: {title}.",
+        "Health record",
+        role="patient",
+        user_id=patient.id,
+    )
     db.commit()
     return {"success": True, "record_id": record.id}
 

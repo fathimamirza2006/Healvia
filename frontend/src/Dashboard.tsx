@@ -19,6 +19,7 @@ import {
   getDoctors,
   getFacilityReports,
   getHealthRecords,
+  getHealthRecordPatients,
   getHospitals,
   geocodeLocation,
   getNearbyFacilities,
@@ -131,6 +132,7 @@ function dashboardTabs(role: HealviaUser['role']): { id: Tab; label: string }[] 
   if (role === 'hospital') {
     return [
       { id: 'appointments', label: 'Appointments' },
+      { id: 'health-records', label: 'Patient records' },
       { id: 'directory', label: 'Doctors' },
       { id: 'notifications', label: 'Notifications' },
       { id: 'support', label: 'Support' },
@@ -212,11 +214,15 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
   const [reportingFacility, setReportingFacility] = useState('')
   const [healthRecords, setHealthRecords] = useState<{
     id: number
+    patient_id: number | null
+    patient_name: string | null
     title: string | null
     record_type: string | null
     date: string | null
     notes: string | null
+    hospital: string | null
   }[]>([])
+  const [healthRecordPatients, setHealthRecordPatients] = useState<{ id: number; name: string }[]>([])
   const [schemes, setSchemes] = useState<{
     id: number
     name: string | null
@@ -261,6 +267,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
     quantity: 0,
   })
   const [recordForm, setRecordForm] = useState({
+    patient_id: 0,
     title: '',
     record_type: 'Visit',
     date: '',
@@ -340,6 +347,12 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
             getHealthRecords().then((result) => active && setHealthRecords(result.records)),
           )
         }
+        if (user.role === 'hospital') {
+          tasks.push(
+            getHealthRecords().then((result) => active && setHealthRecords(result.records)),
+            getHealthRecordPatients().then((result) => active && setHealthRecordPatients(result.patients)),
+          )
+        }
         tasks.push(getSupportTickets().then((result) => active && setTickets(result.tickets)))
         tasks.push(
           getSupportAssistantStatus().then(
@@ -370,10 +383,22 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
     const refreshHospitalInbox = () => {
       void getAppointments().then((result) => setAppointments(result.appointments)).catch(() => undefined)
       void getNotifications().then((result) => setNotifications(result.notifications)).catch(() => undefined)
+      void getHealthRecords().then((result) => setHealthRecords(result.records)).catch(() => undefined)
+      void getHealthRecordPatients().then((result) => setHealthRecordPatients(result.patients)).catch(() => undefined)
     }
     const timer = window.setInterval(refreshHospitalInbox, 12000)
     return () => window.clearInterval(timer)
   }, [user.role])
+
+  useEffect(() => {
+    if (user.role !== 'patient' || activeTab !== 'health-records') return
+    const refreshPatientRecords = () => {
+      void getHealthRecords().then((result) => setHealthRecords(result.records)).catch(() => undefined)
+    }
+    refreshPatientRecords()
+    const timer = window.setInterval(refreshPatientRecords, 12000)
+    return () => window.clearInterval(timer)
+  }, [activeTab, user.role])
 
   useEffect(() => {
     if (user.role !== 'admin' || activeTab !== 'triage-reviews') return
@@ -666,8 +691,8 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
       await createHealthRecord(recordForm)
       const refreshed = await getHealthRecords()
       setHealthRecords(refreshed.records)
-      setRecordForm({ title: '', record_type: 'Visit', date: '', notes: '' })
-      setNotice('Health record saved.')
+      setRecordForm({ patient_id: 0, title: '', record_type: 'Visit', date: '', notes: '' })
+      setNotice('Health record added to the patient account.')
     } catch (requestError: unknown) {
       setError(requestError instanceof Error ? requestError.message : 'Health record could not be saved.')
     }
@@ -1326,40 +1351,52 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
         </div>
       )}
 
-      {activeTab === 'health-records' && user.role === 'patient' && (
+      {activeTab === 'health-records' && (user.role === 'patient' || user.role === 'hospital') && (
         <div className="dashboard-panel">
-          <h2>Your health records</h2>
-          <p>These notes are private to your account. Do not enter information you do not want stored here.</p>
-          <form className="dashboard-form" onSubmit={(event) => void addHealthRecord(event)}>
-            <label>
-              Record title
-              <input required maxLength={200} value={recordForm.title} onChange={(event) => setRecordForm({ ...recordForm, title: event.target.value })} />
-            </label>
-            <label>
-              Record type
-              <input required maxLength={100} value={recordForm.record_type} onChange={(event) => setRecordForm({ ...recordForm, record_type: event.target.value })} />
-            </label>
-            <label>
-              Date
-              <input required type="date" value={recordForm.date} onChange={(event) => setRecordForm({ ...recordForm, date: event.target.value })} />
-            </label>
-            <label className="wide-field">
-              Notes
-              <textarea rows={3} maxLength={4000} value={recordForm.notes} onChange={(event) => setRecordForm({ ...recordForm, notes: event.target.value })} />
-            </label>
-            <button className="button button-primary" type="submit">Save record</button>
-          </form>
+          <h2>{user.role === 'patient' ? 'Your health records' : 'Patient health records'}</h2>
+          {user.role === 'patient' && <p>Records entered by your hospital or care provider appear here. You can view them, but only a hospital can add records.</p>}
+          {user.role === 'hospital' && (
+            <form className="dashboard-form" onSubmit={(event) => void addHealthRecord(event)}>
+              <label>
+                Patient
+                <select required value={recordForm.patient_id || ''} onChange={(event) => setRecordForm({ ...recordForm, patient_id: Number(event.target.value) })}>
+                  <option value="" disabled>Select a patient</option>
+                  {healthRecordPatients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Record title
+                <input required maxLength={200} value={recordForm.title} onChange={(event) => setRecordForm({ ...recordForm, title: event.target.value })} />
+              </label>
+              <label>
+                Record type
+                <input required maxLength={100} value={recordForm.record_type} onChange={(event) => setRecordForm({ ...recordForm, record_type: event.target.value })} />
+              </label>
+              <label>
+                Date
+                <input required type="date" value={recordForm.date} onChange={(event) => setRecordForm({ ...recordForm, date: event.target.value })} />
+              </label>
+              <label className="wide-field">
+                Notes
+                <textarea rows={3} maxLength={4000} value={recordForm.notes} onChange={(event) => setRecordForm({ ...recordForm, notes: event.target.value })} />
+              </label>
+              <button className="button button-primary" type="submit" disabled={loading || !healthRecordPatients.length}>Add record to patient account</button>
+              {!healthRecordPatients.length && <p>No patients linked to this hospital yet. A patient must have an appointment here first.</p>}
+            </form>
+          )}
           <div className="result-list">
             {healthRecords.map((record) => (
               <article className="result-card" key={record.id}>
                 <div>
+                  {user.role === 'hospital' && <h3>{record.patient_name || 'Patient'}</h3>}
                   <h3>{record.title || 'Health record'}</h3>
-                  <p>{record.record_type || 'Record'} · {formatDate(record.date)}</p>
+                  <p>{record.record_type || 'Record'} - {formatDate(record.date)}</p>
+                  {user.role === 'patient' && <p>Entered by {record.hospital || 'your care provider'}</p>}
                   {record.notes && <p>{record.notes}</p>}
                 </div>
               </article>
             ))}
-            {!healthRecords.length && !loading && <p>No health records yet.</p>}
+            {!healthRecords.length && !loading && <p>No health records have been added yet.</p>}
           </div>
         </div>
       )}

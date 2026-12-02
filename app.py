@@ -915,7 +915,7 @@ def init_v2_database():
         medicine_name TEXT NOT NULL, available INTEGER NOT NULL DEFAULT 0, quantity INTEGER DEFAULT 0,
         updated_at TEXT NOT NULL, FOREIGN KEY (pharmacy_id) REFERENCES pharmacies(id));
     CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-        email TEXT UNIQUE NOT NULL, phone TEXT, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'patient',
+        email TEXT NOT NULL, phone TEXT, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'patient',
         org_name TEXT, ref_id INTEGER, status TEXT DEFAULT 'Active', created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS admin_authorizations (email TEXT PRIMARY KEY, created_at TEXT NOT NULL,
         authorized_by INTEGER, previous_role TEXT, previous_status TEXT);
@@ -930,15 +930,23 @@ def init_v2_database():
         pharmacy_id INTEGER, pharmacy_name TEXT, medicine TEXT, quantity TEXT, total INTEGER DEFAULT 0,
         status TEXT DEFAULT 'Pending', date TEXT, created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS health_records (id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id INTEGER,
-        patient_name TEXT, title TEXT, record_type TEXT, date TEXT, notes TEXT, created_at TEXT NOT NULL);
+        patient_name TEXT, title TEXT, record_type TEXT, date TEXT, notes TEXT, created_at TEXT NOT NULL,
+        hospital_org TEXT);
     CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, message TEXT,
         type TEXT, date TEXT, status TEXT DEFAULT 'Unread', target_role TEXT DEFAULT 'all', created_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS schemes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT,
         eligibility TEXT, created_at TEXT NOT NULL);
     """)
+    users_schema = c.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+    if users_schema and "EMAIL TEXT UNIQUE" in (users_schema[0] or "").upper():
+        c.execute("CREATE TABLE users_role_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, password_hash TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'patient', org_name TEXT, ref_id INTEGER, status TEXT DEFAULT 'Active', created_at TEXT NOT NULL)")
+        c.execute("INSERT INTO users_role_accounts(id,name,email,phone,password_hash,role,org_name,ref_id,status,created_at) SELECT id,name,email,phone,password_hash,role,org_name,ref_id,status,created_at FROM users")
+        c.execute("DROP TABLE users")
+        c.execute("ALTER TABLE users_role_accounts RENAME TO users")
+    c.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_role ON users(LOWER(email),role)")
     now = datetime.now().isoformat(timespec="seconds")
     def add_user(name, email, phone, pw, role, org=None, ref_id=None):
-        if not c.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone():
+        if not c.execute("SELECT 1 FROM users WHERE LOWER(email)=LOWER(?) AND role=?", (email, role)).fetchone():
             c.execute("INSERT INTO users(name,email,phone,password_hash,role,org_name,ref_id,created_at) VALUES(?,?,?,?,?,?,?,?)",
                       (name, email, phone, generate_password_hash(pw), role, org, ref_id, now))
     ae, ap = os.getenv("ADMIN_EMAIL", "").strip().lower(), os.getenv("ADMIN_PASSWORD", "")
@@ -1123,10 +1131,10 @@ def api_admin_label_triage_review(review_id):
 def api_login():
     d = request.get_json(silent=True) or {}
     email = (d.get("email") or "").strip().lower(); pw = d.get("password") or ""
-    requested_role = (d.get("role") or "").strip().lower()
-    if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
+    requested_role = (d.get("role") or "patient").strip().lower()
+    if requested_role not in ("patient", "pharmacy", "hospital", "admin"):
         return jsonify({"success": False, "message": "Please choose a valid account type."}), 400
-    conn = get_db(); row = conn.execute("SELECT * FROM users WHERE LOWER(email)=?", (email,)).fetchone(); conn.close()
+    conn = get_db(); row = conn.execute("SELECT * FROM users WHERE LOWER(email)=? AND role=?", (email, requested_role)).fetchone(); conn.close()
     if not row or not check_password_hash(row["password_hash"], pw):
         return jsonify({"success": False, "message": "Invalid email or password. If you are new, please register first."}), 401
     u = dict(row)
@@ -1137,9 +1145,7 @@ def api_login():
     if u["role"] == "admin" and not is_admin_account_authorized(u["email"]):
         return jsonify({"success": False, "message": "This Admin account is not authorized. Contact an Admin."}), 403
     if requested_role == "admin" and u["role"] != "admin":
-        return jsonify({"success": False, "message": "This account does not have Admin access. Use the authorized Google account or contact an Admin."}), 403
-    if requested_role and requested_role != u["role"]:
-        return jsonify({"success": False, "message": "This email belongs to a " + u["role"] + " account. Choose that account type instead."}), 403
+        return jsonify({"success": False, "message": "This email does not have an Admin account."}), 403
     session["user_id"] = u["id"]
     return jsonify({"success": True, "user": public_user(u)})
 
@@ -1150,6 +1156,7 @@ def google_login():
     requested_role = (request.args.get("role") or "").strip().lower()
     if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
         return redirect(url_for("home", google_error="invalid_role"))
+    requested_role = requested_role or "patient"
     session.pop("google_requested_role", None)
     if requested_role:
         session["google_requested_role"] = requested_role
@@ -1169,6 +1176,7 @@ def google_callback():
     requested_role = session.pop("google_requested_role", None)
     if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
         return redirect(url_for("home", google_error="invalid_role"))
+    requested_role = requested_role or "patient"
     userinfo = token.get("userinfo")
     email = (userinfo.get("email") or "").strip().lower() if userinfo else ""
     if not email or userinfo.get("email_verified") is not True:
@@ -1180,33 +1188,20 @@ def google_callback():
         is_authorized_admin = is_google_admin_authorized(email, conn)
         if requested_role == "admin" and not is_authorized_admin:
             return redirect(url_for("home", google_error="admin_not_authorized"))
-        row = conn.execute("SELECT * FROM users WHERE LOWER(email)=?", (email,)).fetchone()
+        role = requested_role
+        row = conn.execute("SELECT * FROM users WHERE LOWER(email)=? AND role=?", (email, role)).fetchone()
         if row:
             user = dict(row)
-            if is_authorized_admin:
-                conn.execute("UPDATE users SET role='admin', status='Active' WHERE id=?", (user["id"],))
-                conn.commit()
-                user["role"] = "admin"
-                user["status"] = "Active"
-            elif user["role"] == "admin":
-                return redirect(url_for("home", google_error="admin_not_authorized"))
-            elif user.get("status") in ("Pending", "Rejected", "Suspended"):
-                return redirect(url_for("home", google_error="account_unavailable"))
-            if requested_role == "admin" and user["role"] != "admin":
-                return redirect(url_for("home", google_error="admin_not_authorized"))
-            if requested_role and requested_role != user["role"]:
-                return redirect(url_for("home", google_error="role_mismatch"))
         else:
-            role = "admin" if is_authorized_admin else (requested_role or "patient")
             status = "Pending" if role in ("hospital", "pharmacy") else "Active"
             conn.execute(
                 """INSERT INTO users(name,email,phone,password_hash,role,org_name,status,created_at)
-                   VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(email) DO NOTHING""",
+                   VALUES(?,?,?,?,?,?,?,?)""",
                 (name, email, "", generate_password_hash(secrets.token_urlsafe(48)),
                  role, None, status, datetime.now().isoformat(timespec="seconds")),
             )
             conn.commit()
-            row = conn.execute("SELECT * FROM users WHERE LOWER(email)=?", (email,)).fetchone()
+            row = conn.execute("SELECT * FROM users WHERE LOWER(email)=? AND role=?", (email, role)).fetchone()
             user = dict(row) if row else None
     finally:
         conn.close()
@@ -1238,7 +1233,7 @@ def api_register():
             (name, email, d.get("phone",""), generate_password_hash(pw), role, (d.get("org_name") or name), status, datetime.now().isoformat(timespec="seconds")))
         conn.commit(); uid = cur.lastrowid
     except Exception:
-        conn.close(); return jsonify({"success": False, "message": "Email already registered. Please login."}), 409
+        conn.close(); return jsonify({"success": False, "message": "A " + role.title() + " account already exists for this email. Please login."}), 409
     row = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone(); conn.close()
     if status == "Pending":
         return jsonify({"success": True, "pending": True,
@@ -1299,10 +1294,6 @@ def api_admin_authorizations():
             conn.close()
             return jsonify({"success": False, "message": "This email is already authorized."}), 409
 
-        existing_user = conn.execute(
-            "SELECT role, status FROM users WHERE LOWER(email)=?",
-            (email,),
-        ).fetchone()
         conn.execute(
             """INSERT INTO admin_authorizations(email, created_at, authorized_by, previous_role, previous_status)
                VALUES(?,?,?,?,?)""",
@@ -1310,8 +1301,8 @@ def api_admin_authorizations():
                 email,
                 datetime.now().isoformat(timespec="seconds"),
                 current_user()["id"],
-                existing_user["role"] if existing_user else None,
-                existing_user["status"] if existing_user else None,
+                None,
+                None,
             ),
         )
         conn.commit()
@@ -1340,7 +1331,7 @@ def api_revoke_admin_authorization(email):
 
     conn = get_db()
     authorization = conn.execute(
-        "SELECT previous_role, previous_status FROM admin_authorizations WHERE email=?",
+        "SELECT email FROM admin_authorizations WHERE email=?",
         (normalized_email,),
     ).fetchone()
     if not authorization:
@@ -1348,23 +1339,6 @@ def api_revoke_admin_authorization(email):
         return jsonify({"success": False, "message": "Admin authorization not found."}), 404
 
     conn.execute("DELETE FROM admin_authorizations WHERE email=?", (normalized_email,))
-    user = conn.execute(
-        "SELECT id, role FROM users WHERE LOWER(email)=?",
-        (normalized_email,),
-    ).fetchone()
-    if user and user["role"] == "admin":
-        previous_role = authorization["previous_role"]
-        if previous_role not in ("patient", "pharmacy", "hospital"):
-            previous_role = "patient"
-        previous_status = authorization["previous_status"]
-        if previous_role == "patient":
-            previous_status = "Active"
-        elif previous_status not in ("Active", "Pending", "Rejected", "Suspended"):
-            previous_status = "Pending"
-        conn.execute(
-            "UPDATE users SET role=?, status=? WHERE id=?",
-            (previous_role, previous_status, user["id"]),
-        )
     conn.commit()
     conn.close()
     return jsonify({"success": True, "message": "Admin authorization revoked."})
@@ -1522,18 +1496,58 @@ def api_order_status(oid):
         send_sms(phone_of("id=?", (o["patient_id"],)), "Healvia: " + msg)
     return jsonify({"success": True})
 
+@app.route("/api/records/patients", methods=["GET"])
+@require_role("hospital")
+def api_record_patients():
+    u = current_user(); conn = get_db()
+    rows = conn.execute(
+        "SELECT DISTINCT p.id,p.name FROM users p WHERE p.role='patient' AND p.status='Active' AND ("
+        "EXISTS (SELECT 1 FROM appointments a WHERE lower(trim(COALESCE(a.hospital,'')))=lower(trim(?)) AND "
+        "(a.patient_id=p.id OR (a.patient_id IS NULL AND lower(trim(COALESCE(a.patient_name,'')))=lower(trim(p.name))))) "
+        "OR EXISTS (SELECT 1 FROM health_records r WHERE r.patient_id=p.id AND "
+        "lower(trim(COALESCE(r.hospital_org,'')))=lower(trim(?)))) ORDER BY p.name",
+        (u.get("org_name") or "", u.get("org_name") or ""),
+    ).fetchall()
+    conn.close()
+    return jsonify({"success": True, "patients": [dict(row) for row in rows]})
+
 @app.route("/api/records", methods=["GET","POST"])
 @require_role()
 def api_records():
     u = current_user(); conn = get_db(); c = conn.cursor()
     if request.method == "POST":
+        if u["role"] != "hospital":
+            conn.close(); return jsonify({"success": False, "message": "Only a hospital can add a patient health record."}), 403
         d = request.get_json(silent=True) or {}
-        c.execute("INSERT INTO health_records(patient_id,patient_name,title,record_type,date,notes,created_at) VALUES(?,?,?,?,?,?,?)",
-            (u["id"] if u["role"]=="patient" else d.get("patient_id"), d.get("patient_name") or u["name"], d.get("title",""),
-             d.get("record_type",""), d.get("date",""), d.get("notes",""), datetime.now().isoformat(timespec="seconds")))
+        try: patient_id = int(d.get("patient_id"))
+        except (TypeError, ValueError):
+            conn.close(); return jsonify({"success": False, "message": "Choose a patient."}), 400
+        patient = c.execute("SELECT id,name FROM users WHERE id=? AND role='patient' AND status='Active'", (patient_id,)).fetchone()
+        if not patient:
+            conn.close(); return jsonify({"success": False, "message": "Patient not found."}), 404
+        org = (u.get("org_name") or "").strip()
+        linked = c.execute(
+            "SELECT 1 FROM appointments WHERE lower(trim(COALESCE(hospital,'')))=lower(trim(?)) AND "
+            "(patient_id=? OR (patient_id IS NULL AND lower(trim(COALESCE(patient_name,'')))=lower(trim(?)))) LIMIT 1",
+            (org, patient_id, patient["name"]),
+        ).fetchone()
+        existing = c.execute("SELECT 1 FROM health_records WHERE patient_id=? AND lower(trim(COALESCE(hospital_org,'')))=lower(trim(?)) LIMIT 1", (patient_id, org)).fetchone()
+        if not linked and not existing:
+            conn.close(); return jsonify({"success": False, "message": "You can only record care for your hospital's patients."}), 403
+        title = (d.get("title") or "").strip()
+        if not title:
+            conn.close(); return jsonify({"success": False, "message": "Record title is required."}), 400
+        c.execute("INSERT INTO health_records(patient_id,patient_name,title,record_type,date,notes,created_at,hospital_org) VALUES(?,?,?,?,?,?,?,?)",
+            (patient_id, patient["name"], title, d.get("record_type", ""), d.get("date", ""), d.get("notes", ""), datetime.now().isoformat(timespec="seconds"), org))
         conn.commit()
+        conn.close()
+        notify("New health record", f"{org} added a health record to your account: {title}.", "Health record", user_id=patient_id, role="user")
+        return jsonify({"success": True, "message": "Health record added to the patient's account."})
+    if u["role"] not in ("patient", "hospital", "admin"):
+        conn.close(); return jsonify({"success": False, "message": "You cannot view health records."}), 403
     q = "SELECT * FROM health_records"; args = []
-    if u["role"] == "patient": q += " WHERE patient_id=? OR patient_name=?"; args = [u["id"], u["name"]]
+    if u["role"] == "patient": q += " WHERE patient_id=? OR (patient_id IS NULL AND patient_name=?)"; args = [u["id"], u["name"]]
+    elif u["role"] == "hospital": q += " WHERE lower(trim(COALESCE(hospital_org,'')))=lower(trim(?))"; args = [u.get("org_name") or ""]
     rows = c.execute(q + " ORDER BY id DESC", args).fetchall(); conn.close()
     return jsonify({"success": True, "records": [dict(r) for r in rows]})
 
@@ -2007,11 +2021,18 @@ from xml.sax.saxutils import escape as _xml_escape
 def init_extra():
     conn = get_db()
     for t, col in (("notifications", "target_user_id INTEGER"), ("notifications", "target_org TEXT"),
-                   ("notifications", "target_ref INTEGER"), ("orders", "patient_id INTEGER")):
+                   ("notifications", "target_ref INTEGER"), ("orders", "patient_id INTEGER"),
+                   ("health_records", "hospital_org TEXT")):
         try:
             conn.execute(f"ALTER TABLE {t} ADD COLUMN {col}")
         except sqlite3.OperationalError:
             pass
+    if DEMO_MODE:
+        conn.execute(
+            "UPDATE health_records SET hospital_org='City Care Hospital' "
+            "WHERE hospital_org IS NULL AND patient_id=(SELECT id FROM users WHERE email='patient@example.com') "
+            "AND title IN ('Medical History','Allergies','Vaccination')"
+        )
     conn.execute("CREATE TABLE IF NOT EXISTS sms_log (id INTEGER PRIMARY KEY AUTOINCREMENT, to_number TEXT, text TEXT, status TEXT, detail TEXT, created_at TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS support_tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, name TEXT, "
                  "role TEXT, subject TEXT, message TEXT, status TEXT DEFAULT 'Open', created_at TEXT)")

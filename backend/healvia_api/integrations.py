@@ -181,20 +181,11 @@ async def google_callback(request: Request, db: DatabaseSession):
     authorized_admin = _google_admin_authorized(email, db)
     if requested_role == "admin" and not authorized_admin:
         return _google_redirect(request, "admin_not_authorized")
-    user = db.scalar(select(User).where(func.lower(User.email) == email))
-    if user is not None:
-        if authorized_admin:
-            user.role = "admin"
-            user.status = "Active"
-            db.commit()
-        elif user.role == "admin":
-            return _google_redirect(request, "admin_not_authorized")
-        elif user.status in {"Pending", "Rejected", "Suspended"}:
-            return _google_redirect(request, "account_unavailable")
-        if requested_role and requested_role != user.role:
-            return _google_redirect(request, "role_mismatch")
-    else:
-        role = "admin" if authorized_admin else (requested_role or "patient")
+    role = requested_role or "patient"
+    user = db.scalar(
+        select(User).where(func.lower(User.email) == email, User.role == role)
+    )
+    if user is None:
         user = User(
             name=str(userinfo.get("name") or email.split("@", 1)[0]).strip(),
             email=email,
@@ -209,10 +200,14 @@ async def google_callback(request: Request, db: DatabaseSession):
             db.commit()
         except IntegrityError:
             db.rollback()
-            user = db.scalar(select(User).where(func.lower(User.email) == email))
+            user = db.scalar(
+                select(User).where(func.lower(User.email) == email, User.role == role)
+            )
             if user is None:
                 logger.exception("Could not save Google-authenticated Healvia user.")
                 return _google_redirect(request, "account_unavailable")
+    if role == "admin" and not authorized_admin:
+        return _google_redirect(request, "admin_not_authorized")
     if user is None or user.status in {"Pending", "Rejected", "Suspended"}:
         return _google_redirect(request, "account_unavailable")
     request.session.clear()
@@ -251,13 +246,12 @@ def authorize_google_admin(
         raise HTTPException(status_code=409, detail="This email is already configured as an Admin.")
     if db.get(AdminAuthorization, email) is not None:
         raise HTTPException(status_code=409, detail="This email is already authorized.")
-    existing = db.scalar(select(User).where(func.lower(User.email) == email))
     authorization = AdminAuthorization(
         email=email,
         created_at=datetime.now().isoformat(timespec="seconds"),
         authorized_by=user.id,
-        previous_role=existing.role if existing else None,
-        previous_status=existing.status if existing else None,
+        previous_role=None,
+        previous_status=None,
     )
     db.add(authorization)
     db.commit()
@@ -278,17 +272,7 @@ def revoke_google_admin(
     authorization = db.get(AdminAuthorization, normalized)
     if authorization is None:
         raise HTTPException(status_code=404, detail="Admin authorization not found.")
-    previous_role = authorization.previous_role
-    previous_status = authorization.previous_status
     db.delete(authorization)
-    account = db.scalar(select(User).where(func.lower(User.email) == normalized))
-    if account is not None and account.role == "admin":
-        account.role = previous_role if previous_role in {"patient", "pharmacy", "hospital"} else "patient"
-        account.status = (
-            previous_status
-            if previous_status in {"Active", "Pending", "Rejected", "Suspended"}
-            else "Active"
-        )
     db.commit()
     return {"success": True}
 

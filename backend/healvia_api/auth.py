@@ -69,12 +69,10 @@ def seed_configured_admin(session_factory: sessionmaker[Session]) -> None:
             "Set a valid ADMIN_EMAIL and an ADMIN_PASSWORD with at least 6 characters."
         )
     with session_factory() as db:
-        existing = db.scalar(select(User).where(func.lower(User.email) == email))
+        existing = db.scalar(
+            select(User).where(func.lower(User.email) == email, User.role == "admin")
+        )
         if existing is not None:
-            if existing.role != "admin":
-                raise RuntimeError(
-                    "ADMIN_EMAIL belongs to a non-admin account. Choose a different configured Admin email."
-                )
             return
         account = User(
             name=email.split("@", 1)[0],
@@ -90,8 +88,10 @@ def seed_configured_admin(session_factory: sessionmaker[Session]) -> None:
             db.commit()
         except IntegrityError:
             db.rollback()
-            existing = db.scalar(select(User).where(func.lower(User.email) == email))
-            if existing is None or existing.role != "admin":
+            existing = db.scalar(
+                select(User).where(func.lower(User.email) == email, User.role == "admin")
+            )
+            if existing is None:
                 raise RuntimeError(
                     "Could not safely create the configured Healvia Admin account."
                 )
@@ -164,12 +164,19 @@ def login(
 ) -> JSONResponse:
     email = payload.email.strip().lower()
     password = payload.password
-    requested_role = (payload.role or "").strip().lower()
-    if requested_role and requested_role not in VALID_ROLES:
+    requested_role = (payload.role or "patient").strip().lower()
+    if requested_role not in VALID_ROLES:
         return _failure(400, "Please choose a valid account type.")
 
-    user = db.scalar(select(User).where(func.lower(User.email) == email))
-    if user is None or not check_password_hash(user.password_hash, password):
+    user = db.scalar(
+        select(User).where(func.lower(User.email) == email, User.role == requested_role)
+    )
+    if user is None:
+        return _failure(
+            401,
+            f"No {requested_role.title()} account exists for this email. Create that account first.",
+        )
+    if not check_password_hash(user.password_hash, password):
         return _failure(
             401,
             "Invalid email or password. If you are new, please register first.",
@@ -184,22 +191,11 @@ def login(
             403,
             "Your account was not approved. Please contact the Admin.",
         )
-    if user.role == "admin" and not is_admin_account_authorized(user.email, db):
+    if requested_role == "admin" and not is_admin_account_authorized(email, db):
         return _failure(
             403,
             "This Admin account is not authorized. Contact an Admin.",
         )
-    if requested_role == "admin" and user.role != "admin":
-        return _failure(
-            403,
-            "This account does not have Admin access. Use the authorized Google account or contact an Admin.",
-        )
-    if requested_role and requested_role != user.role:
-        return _failure(
-            403,
-            f"This email belongs to a {user.role} account. Choose that account type instead.",
-        )
-
     request.session["user_id"] = user.id
     return JSONResponse(
         content={"success": True, "user": public_user(user)},
@@ -228,8 +224,10 @@ def register(
             400,
             "Name, email and a 6+ character password are required.",
         )
-    if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
-        return _failure(409, "Email already registered. Please login.")
+    if db.scalar(
+        select(User.id).where(func.lower(User.email) == email, User.role == role)
+    ) is not None:
+        return _failure(409, f"A {role.title()} account already exists for this email. Please login.")
 
     status = "Active" if role == "patient" else "Pending"
     user = User(
@@ -247,8 +245,10 @@ def register(
         db.commit()
     except IntegrityError:
         db.rollback()
-        if db.scalar(select(User.id).where(func.lower(User.email) == email)) is not None:
-            return _failure(409, "Email already registered. Please login.")
+        if db.scalar(
+            select(User.id).where(func.lower(User.email) == email, User.role == role)
+        ) is not None:
+            return _failure(409, f"A {role.title()} account already exists for this email. Please login.")
         raise
     db.refresh(user)
 

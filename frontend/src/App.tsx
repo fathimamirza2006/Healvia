@@ -278,8 +278,8 @@ function App() {
         authorization_failed: 'Google sign-in did not complete. Please try again.',
         email_unverified: 'Google could not verify your email address.',
         admin_not_authorized: 'This Google account is not authorized for Admin access.',
-        account_unavailable: 'This account is pending approval or unavailable.',
-        role_mismatch: 'This email belongs to a different Healvia account type.',
+        account_unavailable: 'This account is unavailable. Contact the Admin if you think this is a mistake.',
+        account_pending: 'This account is waiting for Admin approval. You can sign in after it is approved.',
       }
       setError(messages[authError] ?? 'Google sign-in could not be completed.')
     }
@@ -316,6 +316,11 @@ function App() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (mode === 'register' && role === 'admin') {
+      setError('Admin accounts are created by an authorized administrator. Choose User, Hospital, or Pharmacy to create another account.')
+      setNotice('')
+      return
+    }
     setBusy(true)
     setError('')
     setNotice('')
@@ -326,7 +331,7 @@ function App() {
           name,
           email,
           password,
-          role: role === 'admin' ? 'patient' : role,
+          role: role as Exclude<HealviaUser['role'], 'admin'>,
         })
         if (result.pending) {
           setNotice(result.message ?? 'Your account is waiting for approval.')

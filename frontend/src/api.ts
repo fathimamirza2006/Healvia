@@ -497,11 +497,19 @@ export function createScheme(details: { name: string; description: string; eligi
 export function getHealthRecords() {
   return request<{
     success: true
-    records: { id: number; title: string | null; record_type: string | null; date: string | null; notes: string | null }[]
+    records: { id: number; patient_id: number | null; patient_name: string | null; title: string | null; record_type: string | null; date: string | null; notes: string | null; hospital: string | null }[]
   }>('/api/records')
 }
 
+export function getHealthRecordPatients() {
+  return request<{
+    success: true
+    patients: { id: number; name: string }[]
+  }>('/api/records/patients')
+}
+
 export function createHealthRecord(details: {
+  patient_id: number
   title: string
   record_type: string
   date: string
