@@ -1681,13 +1681,13 @@
         </div>
         <div class="nav-actions">
             <label class="nav-pick"><span>🌐 Language</span>
-                <select id="navLanguage" aria-label="Select language">
-                    <option value="English">English</option>
-                    <option value="Hindi">हिन्दी (Hindi)</option>
-                    <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
-                    <option value="Marathi">मराठी (Marathi)</option>
-                    <option value="Tamil">தமிழ் (Tamil)</option>
-                    <option value="Telugu">తెలుగు (Telugu)</option>
+                <select id="navLanguage" class="notranslate" aria-label="Select language">
+                    <option class="notranslate" value="English">English</option>
+                    <option class="notranslate" value="Hindi">हिन्दी</option>
+                    <option class="notranslate" value="Kannada">ಕನ್ನಡ</option>
+                    <option class="notranslate" value="Marathi">मराठी</option>
+                    <option class="notranslate" value="Tamil">தமிழ்</option>
+                    <option class="notranslate" value="Telugu">తెలుగు</option>
                 </select>
             </label>
             <label class="nav-pick account"><span>👤 Account</span>
@@ -1730,10 +1730,10 @@
         <section class="account-choices" aria-labelledby="accountChoiceTitle">
             <h3 id="accountChoiceTitle">Choose your account type</h3>
             <div class="roles">
-                <div class="role" onclick="goRole('patient')"><div class="ric">👤</div><b>User</b><p>Book appointments, find hospitals, manage your health</p></div>
-                <div class="role" onclick="goRole('hospital')"><div class="ric">🏥</div><b>Hospital</b><p>Manage hospital profile, doctors, appointments and more</p></div>
-                <div class="role" onclick="goRole('admin')"><div class="ric">🛡️</div><b>Admin</b><p>Manage users, hospitals, pharmacies and system settings</p></div>
-                <div class="role" onclick="goRole('pharmacy')"><div class="ric">💊</div><b>Pharmacy</b><p>Manage medicines, stock and orders</p></div>
+                <div class="role" onclick="goRole('patient')"><div class="ric notranslate" translate="no" aria-hidden="true">👤</div><b>User</b><p>Book appointments, find hospitals, manage your health</p></div>
+                <div class="role" onclick="goRole('hospital')"><div class="ric notranslate" translate="no" aria-hidden="true">🏥</div><b>Hospital</b><p>Manage hospital profile, doctors, appointments and more</p></div>
+                <div class="role" onclick="goRole('admin')"><div class="ric notranslate" translate="no" aria-hidden="true">🛡️</div><b>Admin</b><p>Manage users, hospitals, pharmacies and system settings</p></div>
+                <div class="role" onclick="goRole('pharmacy')"><div class="ric notranslate" translate="no" aria-hidden="true">💊</div><b>Pharmacy</b><p>Manage medicines, stock and orders</p></div>
             </div>
             <div class="welcome-or">Select an account type above to continue</div>
             <p class="google-auth-message" id="googleAuthMessage" role="status" aria-live="polite"></p>
@@ -1764,13 +1764,13 @@
                 <h2>🩺 AI Symptom Triage</h2>
                 <p class="card-description">Select your symptoms and provide additional details. The system will provide
                     basic urgency guidance.</p>
-                <label for="language">Preferred Language</label><select id="language">
-                    <option value="English">English</option>
-                    <option value="Hindi">Hindi</option>
-                    <option value="Kannada">Kannada</option>
-                    <option value="Marathi">Marathi</option>
-                    <option value="Tamil">Tamil</option>
-                    <option value="Telugu">Telugu</option>
+                <label for="language">Preferred Language</label><select id="language" class="notranslate">
+                    <option class="notranslate" value="English">English</option>
+                    <option class="notranslate" value="Hindi">हिन्दी</option>
+                    <option class="notranslate" value="Kannada">ಕನ್ನಡ</option>
+                    <option class="notranslate" value="Marathi">मराठी</option>
+                    <option class="notranslate" value="Tamil">தமிழ்</option>
+                    <option class="notranslate" value="Telugu">తెలుగు</option>
                 </select>
                 <label for="symptomSelect">Select Symptoms</label><select id="symptomSelect" class="symptom-select">
                     <option value="">Choose a symptom...</option>
@@ -8032,8 +8032,8 @@
             var langs = [["English", "English"], ["Kannada", "ಕನ್ನಡ"], ["Hindi", "हिन्दी"], ["Tamil", "தமிழ்"], ["Telugu", "తెలుగు"], ["Marathi", "मराठी"]];
             var box = document.getElementById("chips");
             langs.forEach(function (l) {
-                var s = document.createElement("span"); s.textContent = l[1]; s.dataset.l = l[0];
-                if (l[0] === "English") s.className = "on";
+                var s = document.createElement("span"); s.textContent = l[1]; s.dataset.l = l[0]; s.classList.add("notranslate");
+                if (l[0] === "English") s.classList.add("on");
                 s.onclick = function () {
                     var sel = document.getElementById("language"); sel.value = l[0]; sel.dispatchEvent(new Event("change"));
                     box.querySelectorAll("span").forEach(function (x) { x.classList.toggle("on", x === s); });
@@ -8524,15 +8524,22 @@
             if (!role) return;
             goRole(role);
         }
-        (function initNavPickers() {
-            var navLang = document.getElementById("navLanguage");
-            var mainLang = document.getElementById("language");
-            if (!navLang || !mainLang) return;
-            navLang.addEventListener("change", function () {
-                mainLang.value = navLang.value;
-                mainLang.dispatchEvent(new Event("change")); /* also updates the homepage language chips */
+        (function captureLanguageChoiceBeforeTranslatorLoads() {
+            ["navLanguage", "language"].forEach(function (id) {
+                var source = document.getElementById(id);
+                if (!source) return;
+                source.addEventListener("change", function () {
+                    var selected = source.value;
+                    localStorage.setItem("healviaLang", selected);
+                    ["navLanguage", "language"].forEach(function (otherId) {
+                        var other = document.getElementById(otherId);
+                        if (other && other !== source) other.value = selected;
+                    });
+                    document.querySelectorAll("#chips span").forEach(function (chip) {
+                        chip.classList.toggle("on", chip.dataset.l === selected);
+                    });
+                });
             });
-            mainLang.addEventListener("change", function () { navLang.value = mainLang.value; });
         })();
 
         function hvHandleGoogleAuthReturn() {
@@ -8591,7 +8598,7 @@
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
     <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=15";document.body.appendChild(x);})();</script>
-    <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=6";document.body.appendChild(y);})();</script>
+    <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=9";document.body.appendChild(y);})();</script>
     <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>
 
