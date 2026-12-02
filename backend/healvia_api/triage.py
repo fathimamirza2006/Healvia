@@ -28,6 +28,51 @@ _URGENT_SYMPTOMS = {
     "stroke warning signs",
 }
 
+_LOW_URGENCY_SYMPTOMS = {
+    "headache",
+    "runny nose",
+    "sore throat",
+    "cough",
+    "cold",
+    "body pain",
+    "fatigue",
+    "nausea",
+    "back pain",
+    "joint pain",
+    "muscle pain",
+    "loss of appetite",
+    "chills",
+    "skin rash",
+    "itching",
+    "constipation",
+    "sneezing",
+    "body aches",
+}
+
+_CONSULTATION_SYMPTOMS = {
+    "fever",
+    "vomiting",
+    "diarrhea",
+    "dizziness",
+    "urinary discomfort",
+    "frequent urination",
+    "abdominal pain",
+    "persistent cough",
+    "weakness",
+    "eye pain",
+    "ear pain",
+    "tooth pain",
+}
+
+_LOW_URGENCY_ESCALATION_TERMS = (
+    "severe", "sudden", "worsening", "worse", "intense", "unbearable",
+    "गंभीर", "अचानक", "बढ़ता", "बढ़ रही",
+    "ತೀವ್ರ", "ಹಠಾತ್", "ಹೆಚ್ಚಾಗು",
+    "तीव्र", "अचानक", "वाढत",
+    "கடுமையான", "திடீர்", "மோசம",
+    "తీవ్రమైన", "అకస్మాత్తుగా", "పెరుగ",
+)
+
 _SYMPTOM_ALIASES = {
     "breathing difficulty": (
         "shortness of breath",
@@ -261,6 +306,202 @@ _SYMPTOM_ALIASES = {
         "பலவீனம்",
         "బలహీనత",
     ),
+    "headache": (
+        "headache",
+        "head pain",
+        "सरदर्द",
+        "सिरदर्द",
+        "ತಲೆನೋವು",
+        "डोकेदुखी",
+        "தலைவலி",
+        "తలనొప్పి",
+    ),
+    "runny nose": (
+        "runny nose",
+        "nasal congestion",
+        "नाक बहना",
+        "नाक बंद",
+        "ಮೂಗು ಸೋರುವುದು",
+        "नाक वाहणे",
+        "மூக்கு ஒழுகுதல்",
+        "மூக்கடைப்பு",
+        "ముక్కు కారడం",
+        "ముక్కు దిబ్బడ",
+    ),
+    "sore throat": (
+        "sore throat",
+        "throat pain",
+        "गले में खराश",
+        "गले में दर्द",
+        "ಗಂಟಲು ನೋವು",
+        "घसा दुखणे",
+        "தொண்டை வலி",
+        "గొంతు నొప్పి",
+    ),
+    "body aches": (
+        "body aches",
+        "body ache",
+        "mild body pain",
+        "शरीर में हल्का दर्द",
+        "ದೇಹದ ಸಣ್ಣ ನೋವು",
+        "सौम्य अंगदुखी",
+        "லேசான உடல் வலி",
+        "శరీర నొప్పులు",
+    ),
+    "cough": (
+        "cough",
+        "खांसी",
+        "ಕೆಮ್ಮು",
+        "खोकला",
+        "దగ్గు",
+        "இருமல்",
+    ),
+    "cold": (
+        "cold",
+        "common cold",
+        "सर्दी",
+        "जुकाम",
+        "ಜಲದೋಷ",
+        "सर्दी-जुकाम",
+        "జలుబు",
+        "சளி",
+    ),
+    "body pain": (
+        "body pain",
+        "body ache",
+        "शरीर में दर्द",
+        "ದೇಹದ ನೋವು",
+        "अंगदुखी",
+        "शरीरात दुखणे",
+        "உடல் வலி",
+        "శరీర నొప్పి",
+    ),
+    "fatigue": (
+        "fatigue",
+        "tiredness",
+        "feeling tired",
+        "थकान",
+        "ದಣಿವು",
+        "थकवा",
+        "சோர்வு",
+        "అలసట",
+    ),
+    "nausea": (
+        "nausea",
+        "nauseous",
+        "feeling sick",
+        "जी मिचलाना",
+        "मतली",
+        "ವಾಕರಿಕೆ",
+        "मळमळ",
+        "குமட்டல்",
+        "వికారం",
+    ),
+    "back pain": (
+        "back pain",
+        "backache",
+        "कमर दर्द",
+        "पीठ दर्द",
+        "ಬೆನ್ನು ನೋವು",
+        "पाठदुखी",
+        "முதுகுவலி",
+        "వెన్నునొప్పి",
+    ),
+    "joint pain": (
+        "joint pain",
+        "जोड़ों में दर्द",
+        "ಸಂಧಿ ನೋವು",
+        "सांधेदुखी",
+        "மூட்டு வலி",
+        "కీళ్ల నొప్పి",
+    ),
+    "muscle pain": (
+        "muscle pain",
+        "muscle ache",
+        "मांसपेशियों में दर्द",
+        "ಸ್ನಾಯು ನೋವು",
+        "स्नायू दुखणे",
+        "தசை வலி",
+        "కండరాల నొప్పి",
+    ),
+    "loss of appetite": (
+        "loss of appetite",
+        "no appetite",
+        "भूख न लगना",
+        "ಹಸಿವಿಲ್ಲದಿರುವುದು",
+        "भूक न लागणे",
+        "பசியின்மை",
+        "ఆకలి లేకపోవడం",
+    ),
+    "chills": (
+        "chills",
+        "shivering",
+        "ठंड लगना",
+        "ಚಳಿ",
+        "थंडी वाजणे",
+        "குளிர்ச்சியுடன் நடுக்கம்",
+        "చలి",
+    ),
+    "skin rash": (
+        "skin rash",
+        "rash",
+        "त्वचा पर दाने",
+        "ಚರ್ಮದ ಮೇಲೆ ದದ್ದು",
+        "त्वचेवर पुरळ",
+        "தோலில் தடிப்பு",
+        "చర్మంపై దద్దుర్లు",
+    ),
+    "itching": (
+        "itching",
+        "itchy skin",
+        "खुजली",
+        "ತುರಿಕೆ",
+        "खाज",
+        "அரிப்பு",
+        "దురద",
+    ),
+    "eye pain": (
+        "eye pain",
+        "आंखों में दर्द",
+        "ಕಣ್ಣಿನ ನೋವು",
+        "डोळ्यात दुखणे",
+        "கண் வலி",
+        "కంటి నొప్పి",
+    ),
+    "ear pain": (
+        "ear pain",
+        "कान में दर्द",
+        "ಕಿವಿಯ ನೋವು",
+        "कान दुखणे",
+        "காது வலி",
+        "చెవి నొప్పి",
+    ),
+    "tooth pain": (
+        "tooth pain",
+        "toothache",
+        "दांत में दर्द",
+        "ಹಲ್ಲಿನ ನೋವು",
+        "दात दुखणे",
+        "பல் வலி",
+        "పంటి నొప్పి",
+    ),
+    "constipation": (
+        "constipation",
+        "कब्ज",
+        "ಮಲಬದ್ಧತೆ",
+        "बद्धकोष्ठता",
+        "மலச்சிக்கல்",
+        "మలబద్ధకం",
+    ),
+    "sneezing": (
+        "sneezing",
+        "sneeze",
+        "छींक",
+        "ಸೀನು",
+        "शिंक",
+        "தும்மல்",
+        "తుమ్ము",
+    ),
 }
 
 _LOCAL_NEGATIONS = (
@@ -282,6 +523,13 @@ _LOCAL_NEGATIONS = (
 
 _URGENCY_TEXT = {
     "English": {
+        "low": (
+            "No Urgent Care Required",
+            "This demo prototype placed the recognized symptoms in its low-urgency "
+            "group. This is not a diagnosis or a guarantee that urgent care is "
+            "unnecessary. Seek medical care if symptoms are severe, sudden, "
+            "worsening, or concerning.",
+        ),
         "urgent": (
             "Urgent Care Required",
             "These symptoms may indicate an emergency. Contact your local "
@@ -302,6 +550,12 @@ _URGENCY_TEXT = {
         ),
     },
     "Hindi": {
+        "low": (
+            "अभी तत्काल चिकित्सा सहायता आवश्यक नहीं दिखती",
+            "इस डेमो प्रोटोटाइप ने पहचाने गए लक्षणों को कम तात्कालिकता वाले समूह "
+            "में रखा है। यह निदान या गारंटी नहीं है। लक्षण गंभीर, "
+            "अचानक, बढ़ते हुए या चिंताजनक हों तो चिकित्सा सहायता लें।",
+        ),
         "urgent": (
             "तत्काल चिकित्सा सहायता आवश्यक",
             "ये लक्षण आपात स्थिति का संकेत हो सकते हैं। अभी स्थानीय आपातकालीन "
@@ -320,6 +574,12 @@ _URGENCY_TEXT = {
         ),
     },
     "Kannada": {
+        "low": (
+            "ಈಗ ತುರ್ತು ಚಿಕಿತ್ಸೆ ಅಗತ್ಯವಿರುವಂತೆ ಕಾಣುವುದಿಲ್ಲ",
+            "ಈ ಡೆಮೋ ಪ್ರೋಟೋಟೈಪ್ ಗುರುತಿಸಿದ ಲಕ್ಷಣಗಳನ್ನು ಕಡಿಮೆ ತುರ್ತು ಗುಂಪಿನಲ್ಲಿ "
+            "ವರ್ಗೀಕರಿಸಿದೆ. ಇದು ರೋಗನಿರ್ಣಯ ಅಥವಾ ಖಾತರಿ ಅಲ್ಲ. ಲಕ್ಷಣಗಳು "
+            "ತೀವ್ರವಾಗಿದ್ದರೆ, ಹಠಾತ್ ಬಂದರೆ ಅಥವಾ ಹೆಚ್ಚಾದರೆ ವೈದ್ಯಕೀಯ ನೆರವು ಪಡೆಯಿರಿ.",
+        ),
         "urgent": (
             "ತುರ್ತು ವೈದ್ಯಕೀಯ ನೆರವು ಅಗತ್ಯ",
             "ಈ ಲಕ್ಷಣಗಳು ತುರ್ತು ಪರಿಸ್ಥಿತಿಯನ್ನು ಸೂಚಿಸಬಹುದು. ಈಗಲೇ ಸ್ಥಳೀಯ "
@@ -339,6 +599,12 @@ _URGENCY_TEXT = {
         ),
     },
     "Marathi": {
+        "low": (
+            "सध्या तातडीच्या उपचारांची गरज दिसत नाही",
+            "या डेमो प्रोटोटाइपने ओळखलेली लक्षणे कमी तातडीच्या गटात ठेवली आहेत. "
+            "हे निदान किंवा हमी नाही. लक्षणे तीव्र, अचानक, वाढणारी "
+            "किंवा चिंताजनक असल्यास वैद्यकीय मदत घ्या.",
+        ),
         "urgent": (
             "तातडीची वैद्यकीय मदत आवश्यक",
             "ही लक्षणे आपत्कालीन स्थितीचे संकेत असू शकतात. आत्ताच स्थानिक "
@@ -357,6 +623,13 @@ _URGENCY_TEXT = {
         ),
     },
     "Tamil": {
+        "low": (
+            "இப்போது அவசர சிகிச்சை தேவைப்படுவதாகத் தெரியவில்லை",
+            "இந்த டெமோ முன்மாதிரி அடையாளம் கண்ட அறிகுறிகளை குறைந்த அவசரத்தன்மை "
+            "கொண்டதாக வகைப்படுத்தியுள்ளது. இது நோயறிதலோ உத்தரவாதமோ அல்ல. "
+            "அறிகுறிகள் கடுமையாகவோ திடீரெனவோ மோசமடைந்தாலோ "
+            "மருத்துவ உதவியை நாடுங்கள்.",
+        ),
         "urgent": (
             "அவசர மருத்துவ உதவி தேவை",
             "இந்த அறிகுறிகள் அவசரநிலையைக் குறிக்கலாம். உடனே உள்ளூர் அவசர "
@@ -376,6 +649,12 @@ _URGENCY_TEXT = {
         ),
     },
     "Telugu": {
+        "low": (
+            "ప్రస్తుతం అత్యవసర చికిత్స అవసరంగా కనిపించడం లేదు",
+            "ఈ డెమో ప్రోటోటైప్ గుర్తించిన లక్షణాలను తక్కువ అత్యవసర వర్గంలో ఉంచింది. "
+            "ఇది వ్యాధి నిర్ధారణ లేదా హామీ కాదు. లక్షణాలు "
+            "తీవ్రంగా, అకస్మాత్తుగా లేదా ఎక్కువవుతున్నట్లయితే వైద్య సహాయం పొందండి.",
+        ),
         "urgent": (
             "అత్యవసర వైద్య సహాయం అవసరం",
             "ఈ లక్షణాలు అత్యవసర పరిస్థితిని సూచించవచ్చు. వెంటనే స్థానిక "
@@ -415,6 +694,27 @@ _SYMPTOM_LABELS = {
         "abdominal pain": "पेट दर्द",
         "persistent cough": "लगातार खांसी",
         "weakness": "कमजोरी",
+        "headache": "सिरदर्द",
+        "runny nose": "नाक बहना",
+        "sore throat": "गले में खराश",
+        "body aches": "शरीर में दर्द",
+        "cough": "खांसी",
+        "cold": "सर्दी",
+        "body pain": "शरीर में दर्द",
+        "fatigue": "थकान",
+        "nausea": "जी मिचलाना",
+        "back pain": "कमर दर्द",
+        "joint pain": "जोड़ों में दर्द",
+        "muscle pain": "मांसपेशियों में दर्द",
+        "loss of appetite": "भूख न लगना",
+        "chills": "ठंड लगना",
+        "skin rash": "त्वचा पर दाने",
+        "itching": "खुजली",
+        "eye pain": "आंखों में दर्द",
+        "ear pain": "कान में दर्द",
+        "tooth pain": "दांत में दर्द",
+        "constipation": "कब्ज",
+        "sneezing": "छींक",
     },
     "Kannada": {
         "breathing difficulty": "ಉಸಿರಾಟದ ತೊಂದರೆ",
@@ -434,6 +734,27 @@ _SYMPTOM_LABELS = {
         "abdominal pain": "ಹೊಟ್ಟೆ ನೋವು",
         "persistent cough": "ನಿರಂತರ ಕೆಮ್ಮು",
         "weakness": "ದೌರ್ಬಲ್ಯ",
+        "headache": "ತಲೆನೋವು",
+        "runny nose": "ಮೂಗು ಸೋರುವುದು",
+        "sore throat": "ಗಂಟಲು ನೋವು",
+        "body aches": "ದೇಹದ ನೋವು",
+        "cough": "ಕೆಮ್ಮು",
+        "cold": "ಜಲದೋಷ",
+        "body pain": "ದೇಹದ ನೋವು",
+        "fatigue": "ದಣಿವು",
+        "nausea": "ವಾಕರಿಕೆ",
+        "back pain": "ಬೆನ್ನು ನೋವು",
+        "joint pain": "ಸಂಧಿ ನೋವು",
+        "muscle pain": "ಸ್ನಾಯು ನೋವು",
+        "loss of appetite": "ಹಸಿವಿಲ್ಲದಿರುವುದು",
+        "chills": "ಚಳಿ",
+        "skin rash": "ಚರ್ಮದ ಮೇಲೆ ದದ್ದು",
+        "itching": "ತುರಿಕೆ",
+        "eye pain": "ಕಣ್ಣಿನ ನೋವು",
+        "ear pain": "ಕಿವಿಯ ನೋವು",
+        "tooth pain": "ಹಲ್ಲಿನ ನೋವು",
+        "constipation": "ಮಲಬದ್ಧತೆ",
+        "sneezing": "ಸೀನು",
     },
     "Marathi": {
         "breathing difficulty": "श्वास घेण्यास त्रास",
@@ -453,6 +774,27 @@ _SYMPTOM_LABELS = {
         "abdominal pain": "पोटदुखी",
         "persistent cough": "सतत खोकला",
         "weakness": "अशक्तपणा",
+        "headache": "डोकेदुखी",
+        "runny nose": "नाक वाहणे",
+        "sore throat": "घसा दुखणे",
+        "body aches": "अंगदुखी",
+        "cough": "खोकला",
+        "cold": "सर्दी",
+        "body pain": "अंगदुखी",
+        "fatigue": "थकवा",
+        "nausea": "मळमळ",
+        "back pain": "पाठदुखी",
+        "joint pain": "सांधेदुखी",
+        "muscle pain": "स्नायू दुखणे",
+        "loss of appetite": "भूक न लागणे",
+        "chills": "थंडी वाजणे",
+        "skin rash": "त्वचेवर पुरळ",
+        "itching": "खाज",
+        "eye pain": "डोळ्यात दुखणे",
+        "ear pain": "कान दुखणे",
+        "tooth pain": "दात दुखणे",
+        "constipation": "बद्धकोष्ठता",
+        "sneezing": "शिंक",
     },
     "Tamil": {
         "breathing difficulty": "மூச்சு விடுவதில் சிரமம்",
@@ -472,6 +814,27 @@ _SYMPTOM_LABELS = {
         "abdominal pain": "வயிற்று வலி",
         "persistent cough": "தொடர்ச்சியான இருமல்",
         "weakness": "பலவீனம்",
+        "headache": "தலைவலி",
+        "runny nose": "மூக்கு ஒழுகுதல்",
+        "sore throat": "தொண்டை வலி",
+        "body aches": "உடல் வலி",
+        "cough": "இருமல்",
+        "cold": "சளி",
+        "body pain": "உடல் வலி",
+        "fatigue": "சோர்வு",
+        "nausea": "குமட்டல்",
+        "back pain": "முதுகுவலி",
+        "joint pain": "மூட்டு வலி",
+        "muscle pain": "தசை வலி",
+        "loss of appetite": "பசியின்மை",
+        "chills": "குளிர்ச்சியுடன் நடுக்கம்",
+        "skin rash": "தோலில் தடிப்பு",
+        "itching": "அரிப்பு",
+        "eye pain": "கண் வலி",
+        "ear pain": "காது வலி",
+        "tooth pain": "பல் வலி",
+        "constipation": "மலச்சிக்கல்",
+        "sneezing": "தும்மல்",
     },
     "Telugu": {
         "breathing difficulty": "శ్వాస తీసుకోవడంలో ఇబ్బంది",
@@ -491,6 +854,27 @@ _SYMPTOM_LABELS = {
         "abdominal pain": "కడుపు నొప్పి",
         "persistent cough": "నిరంతర దగ్గు",
         "weakness": "బలహీనత",
+        "headache": "తలనొప్పి",
+        "runny nose": "ముక్కు కారడం",
+        "sore throat": "గొంతు నొప్పి",
+        "body aches": "శరీర నొప్పులు",
+        "cough": "దగ్గు",
+        "cold": "జలుబు",
+        "body pain": "శరీర నొప్పి",
+        "fatigue": "అలసట",
+        "nausea": "వికారం",
+        "back pain": "వెన్నునొప్పి",
+        "joint pain": "కీళ్ల నొప్పి",
+        "muscle pain": "కండరాల నొప్పి",
+        "loss of appetite": "ఆకలి లేకపోవడం",
+        "chills": "చలి",
+        "skin rash": "చర్మంపై దద్దుర్లు",
+        "itching": "దురద",
+        "eye pain": "కంటి నొప్పి",
+        "ear pain": "చెవి నొప్పి",
+        "tooth pain": "పంటి నొప్పి",
+        "constipation": "మలబద్ధకం",
+        "sneezing": "తుమ్ము",
     },
 }
 
@@ -568,12 +952,29 @@ def assess_symptoms(
 
     if _URGENT_SYMPTOMS.intersection(recognized_symptoms):
         level = "urgent"
+        needs_review = False
+    elif _CONSULTATION_SYMPTOMS.intersection(recognized_symptoms):
+        level = "consultation"
+        needs_review = False
+    elif (
+        _LOW_URGENCY_SYMPTOMS.intersection(recognized_symptoms)
+        and not any(
+            _normalize(term) in normalized_text
+            for term in _LOW_URGENCY_ESCALATION_TERMS
+        )
+    ):
+        level = "low"
+        needs_review = False
     elif recognized_symptoms:
         level = "consultation"
+        needs_review = False
     else:
         level = "uncertain"
+        needs_review = True
     response_language = language if language in _SUPPORTED_LANGUAGES else "English"
     urgency, message = _URGENCY_TEXT[response_language][level]
+    if needs_review:
+        _, message = _URGENCY_TEXT[response_language]["uncertain"]
     symptom_labels = _SYMPTOM_LABELS.get(response_language, {})
 
     return {
@@ -588,6 +989,7 @@ def assess_symptoms(
             symptom_labels.get(symptom, symptom)
             for symptom in recognized_symptoms
         ],
+        "needs_review": needs_review,
         "analysis_method": "local_multilingual_phrase_nlp",
         "details": cleaned_details,
     }

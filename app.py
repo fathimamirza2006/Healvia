@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, jsonify, session, redirect, url_for
 from werkzeug.security import generate_password_hash, check_password_hash
 from backend.healvia_api.triage import assess_symptoms
+from backend.healvia_api.triage_demo_model import predict_demo_text
 from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.flask_client import OAuth
 import sqlite3
@@ -165,6 +166,48 @@ def triage():
             language=data.get("language", "English"),
         )
     )
+
+
+@app.route("/api/triage/demo-ml", methods=["POST"])
+def demo_ml_triage():
+    data = request.get_json(silent=True) or {}
+    text = data.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return jsonify({"success": False, "message": "Enter text containing at least one word."}), 400
+    if len(text) > 1000:
+        return jsonify({"success": False, "message": "Text must be 1000 characters or fewer."}), 400
+    return jsonify(predict_demo_text(text.strip()))
+
+
+@app.route("/api/triage/reviews", methods=["POST"])
+def submit_triage_review():
+    data = request.get_json(silent=True) or {}
+    symptom_text = data.get("symptom_text")
+    language = data.get("language", "English")
+    if data.get("consent") is not True:
+        return jsonify({"success": False, "message": "Explicit consent is required."}), 400
+    if not isinstance(symptom_text, str) or not symptom_text.strip() or len(symptom_text) > 2000:
+        return jsonify({"success": False, "message": "Enter symptom text up to 2000 characters."}), 400
+    assessment = assess_symptoms([], symptom_text, language)
+    if not assessment["needs_review"]:
+        return jsonify({"success": False, "message": "Only unrecognized symptom text can be submitted."}), 409
+    timestamp = datetime.now().isoformat(timespec="seconds")
+    conn = get_db()
+    cursor = conn.execute(
+        "INSERT INTO triage_reviews(symptom_text,language,status,consented_at,created_at,clinician_reviewed) "
+        "VALUES(?,?,'pending',?,?,0)",
+        (symptom_text.strip(), assessment["language"], timestamp, timestamp),
+    )
+    review_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    notify(
+        "New symptom review request",
+        "A user consented to share an unrecognized symptom for review.",
+        "Triage Review",
+        role="admin",
+    )
+    return jsonify({"success": True, "review_id": review_id, "status": "pending"})
 
 
 # ==================================================
@@ -1032,6 +1075,44 @@ def require_role(*roles):
             return fn(*a, **kw)
         return wrapped
     return deco
+
+@app.route("/api/admin/triage/reviews", methods=["GET"])
+@require_role("admin")
+def api_admin_triage_reviews():
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT id,symptom_text,language,status,label,created_at,reviewed_at,clinician_reviewed "
+        "FROM triage_reviews ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END,id DESC"
+    ).fetchall()
+    conn.close()
+    return jsonify({"success": True, "reviews": [dict(row) for row in rows]})
+
+@app.route("/api/admin/triage/reviews/<int:review_id>", methods=["PATCH"])
+@require_role("admin")
+def api_admin_label_triage_review(review_id):
+    data = request.get_json(silent=True) or {}
+    label = data.get("label")
+    if label not in ("low", "consultation", "urgent"):
+        return jsonify({"success": False, "message": "Choose a valid review category."}), 400
+    if data.get("clinician_reviewed") is not True:
+        return jsonify({
+            "success": False,
+            "message": "A category can only be saved after qualified clinician review.",
+        }), 400
+    user = current_user()
+    timestamp = datetime.now().isoformat(timespec="seconds")
+    conn = get_db()
+    cursor = conn.execute(
+        "UPDATE triage_reviews SET label=?,status='reviewed',reviewer_id=?,"
+        "clinician_reviewed=1,reviewed_at=? WHERE id=?",
+        (label, user["id"], timestamp, review_id),
+    )
+    if cursor.rowcount == 0:
+        conn.close()
+        return jsonify({"success": False, "message": "Triage review not found."}), 404
+    conn.commit()
+    conn.close()
+    return jsonify({"success": True, "status": "reviewed", "label": label})
 
 @app.route("/api/auth/login", methods=["POST"])
 def api_login():
@@ -1912,6 +1993,15 @@ def init_extra():
     conn.execute("CREATE TABLE IF NOT EXISTS sms_log (id INTEGER PRIMARY KEY AUTOINCREMENT, to_number TEXT, text TEXT, status TEXT, detail TEXT, created_at TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS support_tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, name TEXT, "
                  "role TEXT, subject TEXT, message TEXT, status TEXT DEFAULT 'Open', created_at TEXT)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS triage_reviews ("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, symptom_text TEXT NOT NULL, "
+        "language TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' "
+        "CHECK(status IN ('pending','reviewed')), "
+        "label TEXT CHECK(label IS NULL OR label IN ('low','consultation','urgent')), "
+        "consented_at TEXT NOT NULL, created_at TEXT NOT NULL, reviewed_at TEXT, "
+        "reviewer_id INTEGER, clinician_reviewed INTEGER NOT NULL DEFAULT 0)"
+    )
     conn.commit(); conn.close()
 
 def sms_provider():

@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     ForeignKey,
     Integer,
@@ -241,3 +242,32 @@ class SupportTicket(Base):
         String(32), default="Open", server_default=text("'Open'")
     )
     created_at: Mapped[str | None] = mapped_column(Text)
+
+
+class TriageReview(Base):
+    __tablename__ = "triage_reviews"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'reviewed')",
+            name="ck_triage_reviews_status",
+        ),
+        CheckConstraint(
+            "label IS NULL OR label IN ('low', 'consultation', 'urgent')",
+            name="ck_triage_reviews_label",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    symptom_text: Mapped[str] = mapped_column(Text, nullable=False)
+    language: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default=text("'pending'")
+    )
+    label: Mapped[str | None] = mapped_column(String(32))
+    consented_at: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(Text, nullable=False)
+    reviewed_at: Mapped[str | None] = mapped_column(Text)
+    reviewer_id: Mapped[int | None]
+    clinician_reviewed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )

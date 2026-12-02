@@ -168,6 +168,22 @@
   font-weight: 650;
 }
 
+.triage-review-form {
+  flex: 0 1 420px;
+}
+
+.triage-review-form .review-attestation {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.triage-review-form .review-attestation input[type='checkbox'] {
+  width: auto;
+  min-height: auto;
+  margin-top: 3px;
+}
+
 .dashboard-form input,
 .dashboard-form select,
 .dashboard-form textarea,

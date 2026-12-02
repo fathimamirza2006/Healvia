@@ -18,14 +18,26 @@ type ApiMessage = {
 export type TriageResult = {
   success: true
   urgency: string
-  level: 'urgent' | 'consultation' | 'uncertain'
+  level: 'low' | 'urgent' | 'consultation' | 'uncertain'
   message: string
   language: string
   symptoms: string[]
   recognized_symptoms: string[]
   recognized_symptoms_display: string[]
+  needs_review: boolean
   analysis_method: 'local_multilingual_phrase_nlp'
   details: string
+}
+
+export type TriageReview = {
+  id: number
+  symptom_text: string
+  language: string
+  status: 'pending' | 'reviewed'
+  label: 'low' | 'consultation' | 'urgent' | null
+  created_at: string
+  reviewed_at: string | null
+  clinician_reviewed: boolean
 }
 
 export type NearbyFacility = {
@@ -176,6 +188,39 @@ export function assessSymptoms(details: string, language = 'English') {
     method: 'POST',
     body: JSON.stringify({ symptoms: [], details, language }),
   })
+}
+
+export function submitTriageReview(details: {
+  symptom_text: string
+  language: string
+  consent: true
+}) {
+  return request<{ success: true; review_id: number; status: 'pending' }>(
+    '/api/triage/reviews',
+    {
+      method: 'POST',
+      body: JSON.stringify(details),
+    },
+  )
+}
+
+export function getTriageReviews() {
+  return request<{ success: true; reviews: TriageReview[] }>(
+    '/api/admin/triage/reviews',
+  )
+}
+
+export function saveTriageReview(
+  reviewId: number,
+  details: { label: 'low' | 'consultation' | 'urgent'; clinician_reviewed: boolean },
+) {
+  return request<{ success: true; status: 'reviewed'; label: string }>(
+    `/api/admin/triage/reviews/${reviewId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(details),
+    },
+  )
 }
 
 export function getVoiceConfig() {

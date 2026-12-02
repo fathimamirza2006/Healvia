@@ -23,9 +23,19 @@
 
   var supportSec = async function () {
     var role = (window.HV_USER || {}).role, t = (await hvApi("/api/support")).tickets, adm = role === "admin";
+    var aiEnabled = (await hvApi("/api/support/assistant")).enabled;
     var contact = adm ? "" : card("✉️ Contact support", form(inp("spSubject", "Subject") + inp("spMsg", "Describe your problem"), "Send", "dashSendSupport()") + '<p id="spOut" class="note" style="display:none"></p>');
+    var assistant = card("🤖 Healvia Support Assistant",
+      (aiEnabled
+        ? '<p>Ask in English, Hindi, Kannada, Tamil, or Telugu. It answers Healvia app-use questions only; it is not medical advice and is not available offline.</p>' +
+          '<textarea id="spAiQuestion" maxlength="800" placeholder="Describe your Healvia app question"></textarea>' +
+          '<select id="spAiLanguage" aria-label="Answer language"><option>English</option><option>Hindi</option><option>Kannada</option><option>Tamil</option><option>Telugu</option></select>' +
+          '<label class="note" style="display:block"><input id="spAiConsent" type="checkbox"> I agree to send this question to Google for an AI reply. I will not include personal or medical details. Free-tier content may be used to improve Google products.</label>' +
+          '<button class="primary" onclick="dashAskSupport()">Ask</button><p id="spAiOut" class="note" style="display:none;white-space:pre-wrap"></p>'
+        : '<p class="note">The AI assistant is not enabled on this server. Use Contact Support to reach the Admin team.</p>') +
+      '<p class="note">For symptoms, use Healvia Symptom Triage; for emergencies in India, call <b>108</b>.</p>');
     var list = card(adm ? "🎫 Support tickets" : "🎫 My tickets", window.hvTable(adm ? ["From", "Subject", "Message", "Status", ""] : ["Subject", "Message", "Status", "Date"], t.map(function (x) { return adm ? [E(x.name) + " (" + E(x.role) + ")", E(x.subject), E(x.message), hvPill(x.status), x.status !== "Resolved" ? '<span class="viewlink" onclick="dashResolve(' + x.id + ')">✔ Resolve</span>' : ""] : [E(x.subject), E(x.message), hvPill(x.status), E((x.created_at || "").slice(0, 10))]; })) + empty(t, "No tickets yet."));
-    return contact + list + support;
+    return assistant + contact + list + support;
   };
   var SEC = {
     admin: {
@@ -40,7 +50,7 @@
       schemes: async function () { var d = await hvApi("/api/schemes"); return card("🎁 Schemes & Benefits", window.hvTable(["Scheme", "Description", "Eligibility"], d.schemes.map(function (x) { return [E(x.name), E(x.description), E(x.eligibility)]; })) + form(inp("scName", "Scheme name") + inp("scDesc", "Description") + inp("scElig", "Eligibility"), "+ Add scheme", "dashAddScheme()")); },
       notifs: async function () { var d = await hvApi("/api/notifications"); return card("🔔 Notifications", window.hvTable(["Title", "Type", "Date", "Status"], d.notifications.map(function (x) { return [E(x.title), hvPill(x.type), E(x.date), hvPill(x.status)]; })) + form(inp("anTitle", "Title") + inp("anMsg", "Message"), "+ Send", "hvAddNotification()")); },
       reports: async function () { var o = await hvApi("/api/overview"), a = await hvApi("/api/appointments"), u = await hvApi("/api/users"); return card("📊 Platform totals", bars({ Users: o.users, Doctors: o.doctors, Hospitals: o.hospitals, Pharmacies: o.pharmacies, Appointments: o.appointments, Orders: o.orders })) + card("Appointments by status", bars(count(a.appointments, "status"))) + card("Users by role", bars(count(u.users, "role"))) + card("Sales", "<p>Total sales (orders not cancelled): <b>₹" + (o.sales || 0) + "</b></p>"); },
-      settings: async function () { var sm = await hvApi("/api/admin/sms"); var ok = sm.provider !== "demo"; return profCard() + pwCard + card("📱 SMS", '<p class="note">Provider: <b>' + E(sm.provider) + "</b>" + (ok ? "" : " (not configured: messages are only printed in the server terminal). Set FAST2SMS_API_KEY on the host.") + "</p>" + form(inp("smsTo", "Phone number to test (10 digits)", "tel"), "Send test SMS", "dashSmsTest()") + '<p id="smsOut" class="note" style="display:none"></p>' + window.hvTable(["To", "Message", "Result", "When"], sm.log.map(function (x) { return [E(x.to_number), E(x.text), hvPill(x.status === "sent" ? "Active" : x.status === "demo" ? "Pending" : "Cancelled").replace(/>[^<]*</, ">" + E(x.status) + "<") + " " + E(x.detail), E((x.created_at || "").replace("T", " "))]; })) + empty(sm.log, "No SMS attempts yet.")); },
+      settings: async function () { var sm = await hvApi("/api/admin/sms"); var status = sm.configured ? "Ready to send. Test with a phone number that can receive SMS." : sm.provider === "demo" ? "Not configured. Set SMS_PROVIDER and the matching gateway credentials in .env (or your hosting environment), then restart the server." : sm.provider === "unconfigured" ? "The selected provider is missing credentials. Add them to .env (or your hosting environment), then restart the server." : "Invalid SMS_PROVIDER. Choose auto, fast2sms, or twilio."; return profCard() + pwCard + card("📱 SMS", '<p class="note">Provider: <b>' + E(sm.provider) + "</b> — " + E(status) + "</p><p class=\"note\">Automatic SMS goes to saved profile phone numbers. The number below is only for a test message.</p>" + form(inp("smsTo", "Phone number to test (10 digits)", "tel"), "Send test SMS", "dashSmsTest()") + '<p id="smsOut" class="note" style="display:none"></p>' + window.hvTable(["To", "Message", "Result", "When"], sm.log.map(function (x) { return [E(x.to_number), E(x.text), hvPill(x.status === "sent" ? "Active" : x.status === "demo" ? "Pending" : "Cancelled").replace(/>[^<]*</, ">" + E(x.status) + "<") + " " + E(x.detail), E((x.created_at || "").replace("T", " "))]; })) + empty(sm.log, "No SMS attempts yet.")); },
       support: supportSec
     },
     patient: {
@@ -138,6 +148,17 @@
   var oldDoLogin = window.doLogin; if (oldDoLogin) window.doLogin = async function () { var r = await oldDoLogin.apply(this, arguments); setTimeout(window.pollNotifs, 500); return r; };
   window.dashSmsTest = async function () { try { var d = await hvApi("/api/admin/sms/test", { method: "POST", body: JSON.stringify({ to: smsTo.value }) }); await render("admin"); dashFlash("smsOut", d.message, d.success); } catch (e) { dashFlash("smsOut", e.message); } };
   window.dashSendSupport = async function () { try { var d = await hvApi("/api/support", { method: "POST", body: JSON.stringify({ subject: spSubject.value, message: spMsg.value }) }); await render(HV_USER.role); dashFlash("spOut", d.message, 1); } catch (e) { dashFlash("spOut", e.message); } };
+  window.dashAskSupport = async function () {
+    var question = document.getElementById("spAiQuestion"), language = document.getElementById("spAiLanguage");
+    var consent = document.getElementById("spAiConsent"), output = document.getElementById("spAiOut");
+    if (!question || !language || !consent || !output) return;
+    output.style.display = "block";
+    if (!consent.checked) { output.textContent = "Please confirm the privacy notice and remove personal or medical details."; return; }
+    try {
+      var d = await hvApi("/api/support/assistant", { method: "POST", body: JSON.stringify({ question: question.value, language: language.value, consent: true }) });
+      output.textContent = d.answer + (d.ticket_created ? " (Admin follow-up ticket #" + d.ticket_id + " created.)" : "");
+    } catch (e) { output.textContent = e.message; }
+  };
   window.dashResolve = async function (id) { try { await hvApi("/api/support/" + id + "/resolve", { method: "PATCH" }); render("admin"); } catch (e) { alert(e.message); } };
   /* live notifications: toast + bell badge + refresh when something new arrives */
   var tbox = document.createElement("div"); tbox.id = "hvToasts"; document.body.appendChild(tbox);

@@ -6,6 +6,7 @@ import {
   login,
   logout,
   register,
+  submitTriageReview,
   transcribeAudio,
   type HealviaUser,
   type TriageResult,
@@ -34,6 +35,8 @@ function App() {
   const [error, setError] = useState('')
   const [symptomDetails, setSymptomDetails] = useState('')
   const [triageResult, setTriageResult] = useState<TriageResult | null>(null)
+  const [triageReviewConsent, setTriageReviewConsent] = useState(false)
+  const [triageReviewNotice, setTriageReviewNotice] = useState('')
   const [triageError, setTriageError] = useState('')
   const [triageBusy, setTriageBusy] = useState(false)
   const [triageLanguage, setTriageLanguage] = useState('English')
@@ -177,9 +180,31 @@ function App() {
     event.preventDefault()
     setTriageBusy(true)
     setTriageError('')
+    setTriageReviewNotice('')
     setTriageResult(null)
     try {
-      setTriageResult(await assessSymptoms(symptomDetails, triageLanguage))
+      const result = await assessSymptoms(symptomDetails, triageLanguage)
+      setTriageResult(result)
+      if (result.needs_review) {
+        if (triageReviewConsent) {
+          try {
+            await submitTriageReview({
+              symptom_text: symptomDetails,
+              language: triageLanguage,
+              consent: true,
+            })
+            setTriageReviewNotice('Your review request was sent to the Admin queue. It will not automatically train or change the model.')
+          } catch (reviewError: unknown) {
+            setTriageReviewNotice(
+              reviewError instanceof Error
+                ? `Review request was not sent: ${reviewError.message}`
+                : 'Review request was not sent. Please try again.',
+            )
+          }
+        } else {
+          setTriageReviewNotice('This text was not shared. Select the consent box above and check again if you want to submit it for review.')
+        }
+      }
     } catch (requestError: unknown) {
       setTriageError(
         requestError instanceof Error
@@ -188,6 +213,7 @@ function App() {
       )
     } finally {
       setTriageBusy(false)
+      setTriageReviewConsent(false)
     }
   }
 
@@ -224,6 +250,8 @@ function App() {
         transcribeAudio(recording, triageLanguage)
           .then((transcript) => {
             setSymptomDetails((current) => `${current}${current ? ' ' : ''}${transcript}`)
+            setTriageReviewConsent(false)
+            setTriageReviewNotice('')
             setVoiceError('')
           })
           .catch((requestError: unknown) => {
@@ -463,9 +491,26 @@ function App() {
               required
               rows={4}
               value={symptomDetails}
-              onChange={(event) => setSymptomDetails(event.target.value)}
+              onChange={(event) => {
+                setSymptomDetails(event.target.value)
+                setTriageReviewConsent(false)
+                setTriageReviewNotice('')
+              }}
               placeholder="For example: fever since yesterday, or trouble breathing"
             />
+            <label className="voice-consent">
+              <input
+                type="checkbox"
+                checked={triageReviewConsent}
+                onChange={(event) => setTriageReviewConsent(event.target.checked)}
+              />
+              <span>
+                If this symptom is not recognized, I consent to store and share
+                its text with the Admin review queue. Do not include names or
+                contact details. Review labels do not automatically train the
+                model.
+              </span>
+            </label>
             <div className="voice-controls">
               <label className="voice-consent">
                 <input
@@ -518,6 +563,7 @@ function App() {
                 <p>{triageResult.message}</p>
               </div>
             )}
+            {triageReviewNotice && <p className="form-message" role="status">{triageReviewNotice}</p>}
           </form>
         </section>
 

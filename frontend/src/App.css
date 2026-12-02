@@ -531,6 +531,12 @@ main {
   background: #f3f8f2;
 }
 
+.triage-result.low {
+  border-color: #b7dfc4;
+  color: #20553a;
+  background: #edf7ef;
+}
+
 .triage-result.urgent {
   border-color: #efc7c0;
   color: #712d27;
@@ -538,6 +544,12 @@ main {
 }
 
 .triage-result.consultation {
+  border-color: #ebdcaf;
+  color: #5f4b24;
+  background: #fff9e9;
+}
+
+.triage-result.uncertain {
   border-color: #ebdcaf;
   color: #5f4b24;
   background: #fff9e9;

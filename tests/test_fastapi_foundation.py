@@ -209,6 +209,26 @@ class FastApiTriageTests(unittest.TestCase):
         self.assertEqual(response.json()["language"], "Hindi")
         self.assertIn("तत्काल", response.json()["urgency"])
 
+    def test_demo_ml_endpoint_returns_only_labeled_demo_output(self):
+        response = self.client.post(
+            "/api/triage/demo-ml",
+            json={"text": "stomach pain nausea vomiting"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["demo_only"])
+        self.assertEqual(response.json()["prediction"], "demo_group_2")
+        self.assertNotIn("level", response.json())
+        self.assertNotIn("urgency", response.json())
+
+    def test_demo_ml_endpoint_rejects_blank_text(self):
+        response = self.client.post(
+            "/api/triage/demo-ml",
+            json={"text": "   "},
+        )
+
+        self.assertEqual(response.status_code, 422)
+
     def test_consultation_symptom_is_not_presented_as_urgent(self):
         response = self.assess("I have a fever")
 
@@ -218,16 +238,29 @@ class FastApiTriageTests(unittest.TestCase):
             "Medical Consultation Recommended",
         )
 
+    def test_low_symptom_returns_demo_no_urgent_care_guidance(self):
+        response = self.assess("I have a headache")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["level"], "low")
+        self.assertEqual(response.json()["urgency"], "No Urgent Care Required")
+        self.assertIn("demo prototype", response.json()["message"])
+
     def test_negated_red_flag_does_not_trigger_urgent_level(self):
         response = self.assess("I am not breathless and have no chest pain")
 
         self.assertEqual(response.json()["level"], "uncertain")
+        self.assertTrue(response.json()["needs_review"])
 
     def test_unknown_symptoms_return_the_safe_unable_to_assess_result(self):
         response = self.assess("I have a new symptom I do not recognize")
 
         self.assertEqual(response.json()["level"], "uncertain")
-        self.assertEqual(response.json()["urgency"], "Unable to Assess")
+        self.assertEqual(
+            response.json()["urgency"],
+            "Unable to Assess",
+        )
+        self.assertTrue(response.json()["needs_review"])
         self.assertIn(
             "cannot rule out a serious condition",
             response.json()["message"],

@@ -77,10 +77,23 @@ environment settings for deployment. Keep OAuth credentials blank in
 - **Nearby Healthcare** — live OpenStreetMap/Leaflet map with real hospitals, clinics & pharmacies (Overpass API), distance, directions & navigation
 - **Local multilingual symptom NLP** that recognizes a limited phrase
   vocabulary in English, Hindi, Kannada, Marathi, Tamil, and Telugu; applies
-  conservative emergency/consultation rules; and returns localized guidance.
+  prototype low-urgency, consultation, and emergency rules; and returns
+  localized guidance. Recognized symptoms such as nausea, headache, common
+  cold, cough, fatigue, and sneezing can demonstrate “No Urgent Care Required.”
+  Symptoms outside the recognized vocabulary return “Unable to Assess” and can
+  be submitted to the Admin review queue with consent. This is demo behavior,
+  not clinical advice.
   Typed symptom text is processed locally, without an AI provider. This is
   phrase matching, not a trained ML model or clinically validated triage;
   translations and coverage need review by fluent speakers and clinicians.
+- **Isolated demo ML endpoint:** `POST /api/triage/demo-ml` runs a tiny
+  multinomial Naive Bayes text classifier trained on nine synthetic examples.
+  It returns arbitrary demo groups only and is not connected to the triage
+  result; its labels and scores have no medical meaning.
+- **Consent-based symptom review:** Unrecognized text is only stored after a
+  user opts in. Admins can view the queue and save a category only after
+  attesting that a qualified clinician reviewed it. These labels are for
+  future offline evaluation/training and never trigger automatic retraining.
 - **Medicine Availability** search across registered pharmacies with stock status
 - **Appointments, Orders, Health Records, Schemes, Notifications** — all stored in SQLite and shared across roles (e.g. a patient order appears instantly in the pharmacy dashboard)
 
@@ -95,8 +108,10 @@ pharmacy inventory and medicine availability, appointment requests, medicine
 orders, private patient health records, health schemes, notifications,
 provider approvals, care-directory management, support tickets and the
 consent-gated support assistant. Admin tools include user approvals, facility
-closure review, scheme and notification management, SMS settings, and Google
-Admin authorization. Google sign-in and SMS delivery require provider
+closure review, consented symptom-review queue, scheme and notification
+management, SMS settings, and Google Admin authorization. Symptom-review labels
+require an Admin attestation of qualified-clinician review; the app does not
+verify credentials or automatically retrain a model. Google sign-in and SMS delivery require provider
 configuration; automatic SMS remains disabled unless explicitly enabled.
 Inbound SMS and legacy SQLite data migration are not included. Both apps use
 separate databases: the new PostgreSQL schema is empty until data is
@@ -117,6 +132,17 @@ Then apply the initial schema and start the API in one terminal:
 myvenv\Scripts\alembic.exe upgrade head
 myvenv\Scripts\uvicorn.exe backend.healvia_api.main:app --reload --host 127.0.0.1 --port 8000
 ```
+
+The isolated toy ML classifier is available separately from real triage at
+`POST http://127.0.0.1:8000/api/triage/demo-ml` (FastAPI) or
+`POST http://127.0.0.1:5000/api/triage/demo-ml` (Flask). For example:
+
+```json
+{"text": "fever cough runny nose"}
+```
+
+Its arbitrary `demo_group_*` result only demonstrates text-classification
+plumbing. It must not be used or described as a medical urgency prediction.
 
 In a second terminal, start the React development server:
 

@@ -348,6 +348,53 @@ class HealthcareApiTests(unittest.TestCase):
         )
         self.assertEqual(reviewed.status_code, 200)
 
+    def test_triage_review_requires_consent_and_qualified_clinician_attestation(self):
+        self._login("patient@example.com", "patient")
+        endpoint = "/api/triage/reviews"
+        without_consent = self.client.post(
+            endpoint,
+            json={"symptom_text": "new unknown symptom", "consent": False},
+        )
+        self.assertEqual(without_consent.status_code, 400)
+
+        recognized = self.client.post(
+            endpoint,
+            json={"symptom_text": "fever", "consent": True},
+        )
+        self.assertEqual(recognized.status_code, 409)
+
+        submitted = self.client.post(
+            endpoint,
+            json={
+                "symptom_text": "a symptom not in the current vocabulary",
+                "language": "English",
+                "consent": True,
+            },
+        )
+        self.assertEqual(submitted.status_code, 200)
+        self.assertEqual(submitted.json()["status"], "pending")
+        self.assertEqual(self.client.get("/api/admin/triage/reviews").status_code, 403)
+
+        self.client.post("/api/auth/logout")
+        self._login("admin@example.com", "admin")
+        queue = self.client.get("/api/admin/triage/reviews")
+        self.assertEqual(queue.status_code, 200)
+        review = queue.json()["reviews"][0]
+        self.assertEqual(review["symptom_text"], "a symptom not in the current vocabulary")
+        self.assertIsNone(review["label"])
+
+        not_attested = self.client.patch(
+            f"/api/admin/triage/reviews/{review['id']}",
+            json={"label": "consultation", "clinician_reviewed": False},
+        )
+        self.assertEqual(not_attested.status_code, 400)
+        reviewed = self.client.patch(
+            f"/api/admin/triage/reviews/{review['id']}",
+            json={"label": "consultation", "clinician_reviewed": True},
+        )
+        self.assertEqual(reviewed.status_code, 200)
+        self.assertEqual(reviewed.json()["status"], "reviewed")
+
 
 class IntegrationApiTests(unittest.TestCase):
     def setUp(self):

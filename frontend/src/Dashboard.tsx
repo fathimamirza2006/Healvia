@@ -26,9 +26,11 @@ import {
   getSmsStatus,
   getSupportAssistantStatus,
   getSupportTickets,
+  getTriageReviews,
   getUsers,
   resolveSupportTicket,
   reviewFacilityReport,
+  saveTriageReview,
   reportFacilityClosed,
   revokeGoogleAdmin,
   searchMedicines,
@@ -47,6 +49,7 @@ import {
   type MedicineResult,
   type NearbyFacility,
   type SupportTicket,
+  type TriageReview,
 } from './api'
 import './Dashboard.css'
 
@@ -69,6 +72,7 @@ type Tab =
   | 'sms'
   | 'authorizations'
   | 'facility-reports'
+  | 'triage-reviews'
   | 'health-records'
   | 'schemes'
   | 'notifications'
@@ -128,6 +132,7 @@ function dashboardTabs(role: HealviaUser['role']): { id: Tab; label: string }[] 
     { id: 'orders', label: 'Orders' },
     { id: 'directory', label: 'Care directory' },
     { id: 'facility-reports', label: 'Facility reports' },
+    { id: 'triage-reviews', label: 'Triage review' },
     { id: 'schemes', label: 'Health schemes' },
     { id: 'notifications', label: 'Notifications' },
     { id: 'support', label: 'Support tickets' },
@@ -189,6 +194,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
     { email: string; created_at: string }[]
   >([])
   const [facilityReports, setFacilityReports] = useState<FacilityReport[]>([])
+  const [triageReviews, setTriageReviews] = useState<TriageReview[]>([])
   const [reportingFacility, setReportingFacility] = useState('')
   const [healthRecords, setHealthRecords] = useState<{
     id: number
@@ -341,6 +347,32 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
     }
   }, [user.ref_id, user.role])
 
+  useEffect(() => {
+    if (user.role !== 'admin' || activeTab !== 'triage-reviews') return
+    let active = true
+    setLoading(true)
+    setError('')
+    getTriageReviews()
+      .then((result) => {
+        if (active) setTriageReviews(result.reviews)
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : 'Triage review requests could not be loaded.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [activeTab, user.role])
+
   async function loadNearby(lat: number, lng: number) {
     const currentLocation = { lat, lng }
     setLocation(currentLocation)
@@ -360,6 +392,34 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
       )
     } finally {
       setLoading(false)
+    }
+
+  }
+
+  async function handleTriageReview(event: FormEvent<HTMLFormElement>, reviewId: number) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const label = formData.get('label')
+    if (label !== 'low' && label !== 'consultation' && label !== 'urgent') {
+      setError('Choose a valid review category.')
+      return
+    }
+    setError('')
+    setNotice('')
+    try {
+      await saveTriageReview(reviewId, {
+        label,
+        clinician_reviewed: formData.get('clinician_reviewed') === 'on',
+      })
+      const result = await getTriageReviews()
+      setTriageReviews(result.reviews)
+      setNotice('The clinician-reviewed category was saved for future offline evaluation only.')
+    } catch (requestError: unknown) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : 'The triage review could not be saved.',
+      )
     }
   }
 
@@ -825,9 +885,61 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
                     <button className="text-button" type="button" onClick={() => void handleUserApproval(account.id, 'reject')}>Reject</button>
                   </div>
                 )}
+
               </article>
             ))}
             {!users.length && <p>No users to show.</p>}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'triage-reviews' && user.role === 'admin' && (
+        <div className="dashboard-panel">
+          <h2>Unrecognized symptom submissions</h2>
+          <p>
+            Users who opted in shared these texts for review. Only a qualified
+            clinician should assign a category. Saved labels are not used to
+            train the demo model automatically.
+          </p>
+          <div className="result-list">
+            {triageReviews.map((review) => (
+              <article className="result-card" key={review.id}>
+                <div>
+                  <h3>Submission #{review.id} · {review.status}</h3>
+                  <p>{review.language} · Submitted {formatDate(review.created_at)}</p>
+                  <p>{review.symptom_text}</p>
+                  {review.status === 'reviewed' && (
+                    <p>
+                      Clinician-reviewed category: {review.label} · {formatDate(review.reviewed_at)}
+                    </p>
+                  )}
+                </div>
+                {review.status === 'pending' && (
+                  <form
+                    className="dashboard-form triage-review-form"
+                    onSubmit={(event) => void handleTriageReview(event, review.id)}
+                  >
+                    <label>
+                      Clinician-reviewed category
+                      <select name="label" defaultValue="" required>
+                        <option value="" disabled>Choose a category</option>
+                        <option value="low">Low Urgency</option>
+                        <option value="consultation">Medical Consultation Recommended</option>
+                        <option value="urgent">Urgent Care Required</option>
+                      </select>
+                    </label>
+                    <label className="review-attestation">
+                      <input name="clinician_reviewed" type="checkbox" required />
+                      A qualified clinician has reviewed this submission.
+                    </label>
+                    <button className="button button-primary" type="submit">
+                      Save review label
+                    </button>
+                  </form>
+                )}
+              </article>
+            ))}
+            {!triageReviews.length && <p>No consented submissions are awaiting review.</p>}
           </div>
         </div>
       )}

@@ -1782,6 +1782,12 @@
                 </div>
                 <label for="symptoms">Additional Details</label><textarea id="symptoms"
                     placeholder="Describe any additional symptoms or details..."></textarea>
+                <label style="display:flex;align-items:flex-start;gap:9px;text-transform:none;letter-spacing:0">
+                    <input type="checkbox" id="triageReviewConsent"
+                        style="width:auto;min-height:auto;flex:0 0 auto;margin-top:3px">
+                    <span>If the symptom is not recognized, I consent to store and share its text with the Admin review queue.
+                        Do not include names or contact details. Review labels will not automatically train the model.</span>
+                </label>
                 <div class="button-row"><button class="secondary" onclick="startVoice()">🎙️ Speak
                         Symptoms</button><button class="primary" onclick="checkSeverity()">✨ Check Severity</button>
                 </div>
@@ -1808,6 +1814,7 @@
                 <div class="result" id="result">
                     <h3 id="resultTitle">Assessment</h3>
                     <p id="resultText">Your result will appear here.</p>
+                    <p id="triageReviewStatus" role="status" aria-live="polite"></p>
                     <a id="call108" href="tel:108" class="call108" style="display:none">📞 Call 108 (Ambulance)</a>
                     <div class="tips"><b>What you should do:</b>
                         <p>✅ Visit a nearby clinic or doctor as soon as possible.</p>
@@ -2392,6 +2399,7 @@
                 "Constipation": "Constipation",
                 "Burning urination": "Burning urination",
                 "Frequent urination": "Frequent urination",
+                "Sneezing": "Sneezing",
                 "Other": "Other"
 
             },
@@ -2429,6 +2437,7 @@
                 "Constipation": "कब्ज",
                 "Burning urination": "पेशाब करते समय जलन",
                 "Frequent urination": "बार-बार पेशाब आना",
+                "Sneezing": "छींक",
                 "Other": "अन्य"
 
             },
@@ -2466,6 +2475,7 @@
                 "Constipation": "ಮಲಬದ್ಧತೆ",
                 "Burning urination": "ಮೂತ್ರ ವಿಸರ್ಜಿಸುವಾಗ ಉರಿ",
                 "Frequent urination": "ಆಗಾಗ ಮೂತ್ರ ವಿಸರ್ಜನೆ",
+                "Sneezing": "ಸೀನು",
                 "Other": "ಇತರೆ"
 
             },
@@ -2503,6 +2513,7 @@
                 "Constipation": "बद्धकोष्ठता",
                 "Burning urination": "लघवी करताना जळजळ",
                 "Frequent urination": "वारंवार लघवी होणे",
+                "Sneezing": "शिंक",
                 "Other": "इतर"
 
             },
@@ -2538,6 +2549,7 @@
                 "Constipation": "మలబద్ధకం",
                 "Burning urination": "మూత్ర విసర్జన సమయంలో మంట",
                 "Frequent urination": "తరచుగా మూత్ర విసర్జన",
+                "Sneezing": "తుమ్ము",
                 "Other": "ఇతర"
 
             },
@@ -2574,6 +2586,7 @@
                 "Constipation": "மலச்சிக்கல்",
                 "Burning urination": "சிறுநீர் கழிக்கும்போது எரிச்சல்",
                 "Frequent urination": "அடிக்கடி சிறுநீர் கழித்தல்",
+                "Sneezing": "தும்மல்",
                 "Other": "மற்றவை"
 
             }
@@ -3670,6 +3683,15 @@
         const selectedTitle =
             document.getElementById("selectedTitle");
 
+        const symptomDetailsInput =
+            document.getElementById("symptoms");
+
+        const triageReviewConsentInput =
+            document.getElementById("triageReviewConsent");
+
+        symptomDetailsInput.addEventListener("input", function () {
+            triageReviewConsentInput.checked = false;
+        });
 
         /*
            Store English/canonical values internally.
@@ -3688,6 +3710,7 @@
         */
 
         let selectedSymptoms = [];
+        let customSymptoms = [];
 
 
         /* =====================================================
@@ -3762,6 +3785,7 @@
             if (!symptom) {
                 return;
             }
+            triageReviewConsentInput.checked = false;
 
 
             if (
@@ -3836,6 +3860,7 @@
                 return;
 
             }
+            triageReviewConsentInput.checked = false;
 
 
             if (
@@ -3844,6 +3869,9 @@
 
                 selectedSymptoms.push(value);
 
+            }
+            if (!customSymptoms.includes(value)) {
+                customSymptoms.push(value);
             }
 
 
@@ -3887,9 +3915,10 @@
 
         function removeSymptom(index) {
 
-            selectedSymptoms.splice(
-                index,
-                1
+            triageReviewConsentInput.checked = false;
+            const removed = selectedSymptoms.splice(index, 1)[0];
+            customSymptoms = customSymptoms.filter(
+                function (symptom) { return symptom !== removed; }
             );
 
             renderSelectedSymptoms();
@@ -5240,6 +5269,8 @@
             const text =
                 document.getElementById("resultText");
 
+            const reviewStatus =
+                document.getElementById("triageReviewStatus");
 
             /* ------------------------------
                VALIDATION
@@ -5272,6 +5303,7 @@
 
             text.innerText =
                 "Please wait while the triage system processes the information.";
+            reviewStatus.innerText = "";
 
 
             /* ------------------------------
@@ -5390,7 +5422,56 @@
                         "🩺 " +
                         data.urgency;
 
-                    text.innerText = data.message; setStep(2); show108(data.level);
+                    text.innerText = data.message;
+                    setStep(2);
+                    show108(data.level);
+
+                    if (data.needs_review || customSymptoms.length > 0) {
+                        const reviewConsent =
+                            document.getElementById("triageReviewConsent").checked;
+                        if (!reviewConsent) {
+                            reviewStatus.innerText =
+                                "No text was shared. If this text is not recognized, select the consent box and check again to request Admin review.";
+                        } else {
+                            const reviewTexts = data.needs_review
+                                ? [selectedSymptoms.concat(additionalDetails).join(" ").trim()]
+                                : customSymptoms.slice();
+                            let submittedCount = 0;
+                            try {
+                                for (const symptomText of reviewTexts) {
+                                    const reviewResponse = await fetch("/api/triage/reviews", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                            symptom_text: symptomText,
+                                            language: language,
+                                            consent: true
+                                        })
+                                    });
+                                    const reviewResult = await reviewResponse.json();
+                                    if (reviewResponse.status === 409) {
+                                        continue;
+                                    }
+                                    if (!reviewResponse.ok) {
+                                        throw new Error(
+                                            reviewResult.message || "The review request could not be sent."
+                                        );
+                                    }
+                                    submittedCount += 1;
+                                }
+                                if (submittedCount > 0) {
+                                    reviewStatus.innerText =
+                                        "Your consented request was sent to the Admin queue. It will not automatically train or change the model.";
+                                } else {
+                                    reviewStatus.innerText =
+                                        "No unrecognized symptom text needed Admin review.";
+                                }
+                            } catch (reviewError) {
+                                reviewStatus.innerText =
+                                    "Review request was not sent: " + reviewError.message;
+                            }
+                        }
+                    }
 
                 } else {
 
@@ -5428,6 +5509,7 @@
                 show108("uncertain");
 
             }
+            triageReviewConsentInput.checked = false;
 
         }
 
@@ -8469,6 +8551,7 @@
     </script>
     <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=7";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=6";document.body.appendChild(y);})();</script>
+    <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>
 
 
