@@ -1,5 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  categorizeFacility,
+  changePassword,
+  createUser,
+  deleteUser,
   createAppointment,
   createDoctor,
   createHealthRecord,
@@ -28,6 +32,7 @@ import {
   getSupportTickets,
   getTriageReviews,
   getUsers,
+  markNotificationRead,
   resolveSupportTicket,
   reviewFacilityReport,
   saveTriageReview,
@@ -38,6 +43,7 @@ import {
   updateAppointmentStatus,
   updateOrderStatus,
   updatePharmacyInventory,
+  updateProfile,
   updateUserApproval,
   type Appointment,
   type Doctor,
@@ -55,8 +61,10 @@ import './Dashboard.css'
 
 type Props = {
   user: HealviaUser
+  onUserUpdated: (user: HealviaUser) => void
   onSignOut: () => void
   signingOut: boolean
+  initialTab?: 'care' | 'medicines'
 }
 
 type Tab =
@@ -76,6 +84,7 @@ type Tab =
   | 'health-records'
   | 'schemes'
   | 'notifications'
+  | 'profile'
 type OrderStatus = 'Confirmed' | 'Processing' | 'Shipped' | 'Delivered' | 'Cancelled'
 type OverviewStats = {
   users: number
@@ -107,6 +116,7 @@ function dashboardTabs(role: HealviaUser['role']): { id: Tab; label: string }[] 
       { id: 'schemes', label: 'Health schemes' },
       { id: 'notifications', label: 'Notifications' },
       { id: 'support', label: 'Support' },
+      { id: 'profile', label: 'Profile & password' },
     ]
   }
   if (role === 'pharmacy') {
@@ -115,6 +125,7 @@ function dashboardTabs(role: HealviaUser['role']): { id: Tab; label: string }[] 
       { id: 'orders', label: 'Orders' },
       { id: 'notifications', label: 'Notifications' },
       { id: 'support', label: 'Support' },
+      { id: 'profile', label: 'Profile & password' },
     ]
   }
   if (role === 'hospital') {
@@ -123,6 +134,7 @@ function dashboardTabs(role: HealviaUser['role']): { id: Tab; label: string }[] 
       { id: 'directory', label: 'Doctors' },
       { id: 'notifications', label: 'Notifications' },
       { id: 'support', label: 'Support' },
+      { id: 'profile', label: 'Profile & password' },
     ]
   }
   return [
@@ -138,6 +150,7 @@ function dashboardTabs(role: HealviaUser['role']): { id: Tab; label: string }[] 
     { id: 'support', label: 'Support tickets' },
     { id: 'sms', label: 'SMS settings' },
     { id: 'authorizations', label: 'Google Admin access' },
+    { id: 'profile', label: 'Profile & password' },
   ]
 }
 
@@ -146,14 +159,15 @@ function formatDate(value: string | null) {
   return value.replace('T', ' ')
 }
 
-function Dashboard({ user, onSignOut, signingOut }: Props) {
+function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: Props) {
   const tabs = dashboardTabs(user.role)
-  const [activeTab, setActiveTab] = useState<Tab>(tabs[0]?.id ?? 'overview')
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab ?? tabs[0]?.id ?? 'overview')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
   const [overview, setOverview] = useState<Partial<OverviewStats>>({})
   const [facilities, setFacilities] = useState<NearbyFacility[]>([])
+  const [facilityFilter, setFacilityFilter] = useState<'all' | 'hospital' | 'clinic' | 'pharmacy'>('all')
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [placeQuery, setPlaceQuery] = useState('')
   const [medicineQuery, setMedicineQuery] = useState('')
@@ -233,6 +247,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
     email: '',
   })
   const [appointmentForm, setAppointmentForm] = useState({
+    doctor_id: 0,
     doctor_name: '',
     hospital: '',
     date: '',
@@ -262,6 +277,9 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
     type: 'Information',
     target_role: 'all' as 'all' | 'patient' | 'hospital' | 'pharmacy',
   })
+  const [profileForm, setProfileForm] = useState({ name: user.name, phone: user.phone ?? '' })
+  const [passwordForm, setPasswordForm] = useState({ current_password: '', new_password: '' })
+  const [newAccount, setNewAccount] = useState({ name: '', email: '', password: '', phone: '', role: 'patient' as 'patient' | 'pharmacy' | 'hospital' })
 
   useEffect(() => {
     let active = true
@@ -346,6 +364,16 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
       active = false
     }
   }, [user.ref_id, user.role])
+
+  useEffect(() => {
+    if (user.role !== 'hospital') return
+    const refreshHospitalInbox = () => {
+      void getAppointments().then((result) => setAppointments(result.appointments)).catch(() => undefined)
+      void getNotifications().then((result) => setNotifications(result.notifications)).catch(() => undefined)
+    }
+    const timer = window.setInterval(refreshHospitalInbox, 12000)
+    return () => window.clearInterval(timer)
+  }, [user.role])
 
   useEffect(() => {
     if (user.role !== 'admin' || activeTab !== 'triage-reviews') return
@@ -531,10 +559,11 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
     setNotice('')
     setLoading(true)
     try {
-      const result = await createAppointment(appointmentForm)
+      const { doctor_id, ...details } = appointmentForm
+      const result = await createAppointment({ ...details, doctor_id })
       setAppointments((current) => [result.appointment, ...current])
       setNotice(result.message)
-      setAppointmentForm({ doctor_name: '', hospital: '', date: '', time: '', reason: '' })
+      setAppointmentForm({ doctor_id: 0, doctor_name: '', hospital: '', date: '', time: '', reason: '' })
     } catch (requestError: unknown) {
       setError(
         requestError instanceof Error
@@ -571,7 +600,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
 
   async function changeAppointmentStatus(
     appointment: Appointment,
-    status: 'Confirmed' | 'Cancelled',
+    status: 'Confirmed' | 'Rejected',
   ) {
     setError('')
     setNotice('')
@@ -674,6 +703,42 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
     }
   }
 
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    try {
+      const result = await updateProfile(profileForm)
+      onUserUpdated(result.user)
+      setNotice('Profile saved.')
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Profile could not be saved.')
+    }
+  }
+
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    try {
+      await changePassword(passwordForm)
+      setPasswordForm({ current_password: '', new_password: '' })
+      setNotice('Password changed.')
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Password could not be changed.')
+    }
+  }
+
+  async function markRead(id: number) {
+    setError('')
+    try {
+      await markNotificationRead(id)
+      setNotifications((current) => current.map((item) => item.id === id ? { ...item, status: 'Read' } : item))
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Notification could not be updated.')
+    }
+  }
+
   async function handleUserApproval(id: number, decision: 'approve' | 'reject') {
     setError('')
     setNotice('')
@@ -684,6 +749,34 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
       setNotice(result.message ?? `Account ${decision}d.`)
     } catch (requestError: unknown) {
       setError(requestError instanceof Error ? requestError.message : 'Account update failed.')
+    }
+  }
+
+  async function addUser(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setNotice('')
+    try {
+      await createUser(newAccount)
+      const refreshed = await getUsers()
+      setUsers(refreshed.users)
+      setNewAccount({ name: '', email: '', password: '', phone: '', role: 'patient' })
+      setNotice('Account created.')
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Account could not be created.')
+    }
+  }
+
+  async function removeUser(accountId: number, accountName: string) {
+    if (!window.confirm(`Delete the account for ${accountName}? This cannot be undone.`)) return
+    setError('')
+    setNotice('')
+    try {
+      await deleteUser(accountId)
+      setUsers((current) => current.filter((account) => account.id !== accountId))
+      setNotice('Account deleted.')
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Account could not be deleted.')
     }
   }
 
@@ -737,6 +830,16 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
       setError(requestError instanceof Error ? requestError.message : 'Ticket could not be resolved.')
     }
   }
+
+  const appointmentsByStatus = appointments.reduce<Record<string, number>>((counts, appointment) => {
+    const status = appointment.status || 'Unknown'
+    counts[status] = (counts[status] ?? 0) + 1
+    return counts
+  }, {})
+  const usersByRole = users.reduce<Record<string, number>>((counts, account) => {
+    counts[account.role] = (counts[account.role] ?? 0) + 1
+    return counts
+  }, {})
 
   async function handleSmsTest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -828,7 +931,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
           </p>
         </div>
         <button className="button button-secondary" type="button" onClick={onSignOut} disabled={signingOut}>
-          {signingOut ? 'Please wait…' : 'Sign out'}
+          {signingOut ? 'Please wait...' : 'Sign out'}
         </button>
       </div>
 
@@ -852,7 +955,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
 
       {error && <p className="form-message error" role="alert">{error}</p>}
       {notice && <p className="form-message success" role="status">{notice}</p>}
-      {loading && <p className="dashboard-loading" role="status">Loading Healvia…</p>}
+      {loading && <p className="dashboard-loading" role="status">Loading Healvia...</p>}
 
       {activeTab === 'overview' && user.role === 'admin' && (
         <div className="dashboard-panel">
@@ -865,6 +968,26 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
               </article>
             ))}
           </div>
+          <div className="result-list">
+            <article className="result-card">
+              <div>
+                <h3>Appointments by status</h3>
+                <p>{Object.entries(appointmentsByStatus).map(([status, count]) => `${status}: ${count}`).join('·') || 'No appointments yet.'}</p>
+              </div>
+            </article>
+            <article className="result-card">
+              <div>
+                <h3>Accounts by role</h3>
+                <p>{Object.entries(usersByRole).map(([role, count]) => `${role}: ${count}`).join('·') || 'No accounts yet.'}</p>
+              </div>
+            </article>
+            <article className="result-card">
+              <div>
+                <h3>Sales from non-cancelled orders</h3>
+                <p>₹{Number(overview.sales ?? 0).toLocaleString()}</p>
+              </div>
+            </article>
+          </div>
           <p className="dashboard-note">This view reports data in the PostgreSQL database.</p>
         </div>
       )}
@@ -872,18 +995,48 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
       {activeTab === 'users' && user.role === 'admin' && (
         <div className="dashboard-panel">
           <h2>Users and provider approvals</h2>
+          <form className="dashboard-form" onSubmit={(event) => void addUser(event)}>
+            <label>
+              Name or facility name
+              <input required maxLength={200} value={newAccount.name} onChange={(event) => setNewAccount({ ...newAccount, name: event.target.value })} />
+            </label>
+            <label>
+              Email
+              <input required type="email" maxLength={320} value={newAccount.email} onChange={(event) => setNewAccount({ ...newAccount, email: event.target.value })} />
+            </label>
+            <label>
+              Temporary password
+              <input required type="password" minLength={6} maxLength={1024} value={newAccount.password} onChange={(event) => setNewAccount({ ...newAccount, password: event.target.value })} />
+            </label>
+            <label>
+              Phone
+              <input type="tel" maxLength={50} value={newAccount.phone} onChange={(event) => setNewAccount({ ...newAccount, phone: event.target.value })} />
+            </label>
+            <label>
+              Account type
+              <select value={newAccount.role} onChange={(event) => setNewAccount({ ...newAccount, role: event.target.value as typeof newAccount.role })}>
+                <option value="patient">Patient</option>
+                <option value="hospital">Hospital</option>
+                <option value="pharmacy">Pharmacy</option>
+              </select>
+            </label>
+            <button className="button button-primary" type="submit">Create account</button>
+          </form>
           <div className="result-list">
             {users.map((account) => (
               <article className="result-card" key={account.id}>
                 <div>
                   <h3>{account.name} · {account.status}</h3>
-                  <p>{account.email} · {account.role}{account.org_name ? ` · ${account.org_name}` : ''}</p>
+                  <p>{account.email} · {account.role}{account.org_name ? ` ? ${account.org_name}` : ''}</p>
                 </div>
                 {account.status === 'Pending' && account.role !== 'admin' && (
                   <div className="inline-actions">
                     <button className="button button-primary" type="button" onClick={() => void handleUserApproval(account.id, 'approve')}>Approve</button>
                     <button className="text-button" type="button" onClick={() => void handleUserApproval(account.id, 'reject')}>Reject</button>
                   </div>
+                )}
+                {account.role !== 'admin' && account.id !== user.id && (
+                  <button className="text-button" type="button" onClick={() => void removeUser(account.id, account.name)}>Delete account</button>
                 )}
 
               </article>
@@ -953,7 +1106,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
               <article className="result-card" key={doctor.id}>
                 <div>
                   <strong>{doctor.name}</strong>
-                  <p>{doctor.specialty || 'General care'}{doctor.hospital ? ` · ${doctor.hospital}` : ''}</p>
+                  <p>{doctor.specialty || 'General care'}{doctor.hospital ? ` ? ${doctor.hospital}` : ''}</p>
                 </div>
               </article>
             ))}
@@ -1155,7 +1308,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
               <article className="result-card" key={report.osm_key}>
                 <div>
                   <h3>{report.name} · {report.status}</h3>
-                  <p>{report.report_count} reports · {report.osm_key}</p>
+                  <p>{report.report_count} reports ? {report.osm_key}</p>
                   <p>Reported {formatDate(report.reported_at)}</p>
                 </div>
                 <div className="inline-actions">
@@ -1276,14 +1429,46 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
             {notifications.map((notification) => (
               <article className="result-card" key={notification.id}>
                 <div>
-                  <h3>{notification.title || notification.type || 'Notification'}</h3>
+                  <h3>{notification.title || notification.type || 'Notification'} · {notification.status || 'Unread'}</h3>
                   <p>{notification.message}</p>
                   <p>{formatDate(notification.date)}</p>
                 </div>
+                {notification.status !== 'Read' && (
+                  <button className="button button-secondary" type="button" onClick={() => void markRead(notification.id)}>Mark as read</button>
+                )}
               </article>
             ))}
             {!notifications.length && !loading && <p>No notifications yet.</p>}
           </div>
+        </div>
+      )}
+
+      {activeTab === 'profile' && (
+        <div className="dashboard-panel">
+          <h2>Profile and account security</h2>
+          <form className="dashboard-form" onSubmit={(event) => void saveProfile(event)}>
+            <label>
+              Name
+              <input required maxLength={200} value={profileForm.name} onChange={(event) => setProfileForm({ ...profileForm, name: event.target.value })} />
+            </label>
+            <label>
+              Phone
+              <input type="tel" maxLength={50} value={profileForm.phone} onChange={(event) => setProfileForm({ ...profileForm, phone: event.target.value })} />
+            </label>
+            <button className="button button-primary" type="submit">Save profile</button>
+          </form>
+          <h3>Change password</h3>
+          <form className="dashboard-form" onSubmit={(event) => void savePassword(event)}>
+            <label>
+              Current password
+              <input required type="password" autoComplete="current-password" value={passwordForm.current_password} onChange={(event) => setPasswordForm({ ...passwordForm, current_password: event.target.value })} />
+            </label>
+            <label>
+              New password
+              <input required type="password" minLength={6} autoComplete="new-password" value={passwordForm.new_password} onChange={(event) => setPasswordForm({ ...passwordForm, new_password: event.target.value })} />
+            </label>
+            <button className="button button-primary" type="submit">Change password</button>
+          </form>
         </div>
       )}
 
@@ -1314,6 +1499,14 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
             </div>
           </div>
           {location && (
+            <>
+            <div className="inline-actions" aria-label="Filter nearby facilities">
+              {(['all', 'hospital', 'clinic', 'pharmacy'] as const).map((category) => (
+                <button key={category} className={facilityFilter === category ? 'button button-primary' : 'button button-secondary'} type="button" onClick={() => setFacilityFilter(category)}>
+                  {{ all: 'All care', hospital: 'Hospitals', clinic: 'Clinics', pharmacy: 'Pharmacies' }[category]}
+                </button>
+              ))}
+            </div>
             <div className="facility-layout">
               <iframe
                 className="facility-map"
@@ -1322,14 +1515,14 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
                 loading="lazy"
               />
               <div className="facility-list">
-                {facilities.map((facility) => (
+                {facilities.filter((facility) => facilityFilter === 'all' || categorizeFacility(facility) === facilityFilter).map((facility) => (
                   <article className="facility-card" key={facility.key}>
                     <div>
                       <strong>{facility.tags.name || 'Healthcare facility'}</strong>
                       <span>{facility.tags.amenity || 'Healthcare'} · {facility.distance_km} km</span>
                     </div>
                     <a
-                      href={`https://www.openstreetmap.org/?mlat=${facility.lat}&mlon=${facility.lon}#map=17/${facility.lat}/${facility.lon}`}
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${facility.lat},${facility.lon}`}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -1341,13 +1534,14 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
                       onClick={() => void reportClosedFacility(facility)}
                       disabled={reportingFacility === facility.key}
                     >
-                      {reportingFacility === facility.key ? 'Sending…' : 'Report closed'}
+                      {reportingFacility === facility.key ? 'Sending...' : 'Report closed'}
                     </button>
                   </article>
                 ))}
-                {facilities.length === 0 && !loading && <p>No nearby facilities to show.</p>}
+                {facilities.filter((facility) => facilityFilter === 'all' || categorizeFacility(facility) === facilityFilter).length === 0 && !loading && <p>No nearby facilities in this category.</p>}
               </div>
             </div>
+            </>
           )}
           {!location && <p className="dashboard-note">Your location is only used to search nearby services.</p>}
         </div>
@@ -1387,7 +1581,7 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
                 <div>
                   <h3>{item.pharmacy_name}</h3>
                   <p>{item.medicine_name} · {item.available && item.quantity > 0 ? `${item.quantity} in stock` : 'Out of stock'}</p>
-                  <p>{item.address || 'Address not listed'}{item.distance_km !== null ? ` · ${item.distance_km} km away` : ''}</p>
+                  <p>{item.address || 'Address not listed'}{item.distance_km !== null ? ` ? ${item.distance_km} km away` : ''}</p>
                   {item.phone && <a href={`tel:${item.phone}`}>{item.phone}</a>}
                 </div>
                 <button
@@ -1411,27 +1605,27 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
             <form className="dashboard-form appointment-form" onSubmit={(event) => void bookAppointment(event)}>
               <label>
                 Doctor
-                <input
-                  list="healvia-doctors"
-                  value={appointmentForm.doctor_name}
-                  onChange={(event) => setAppointmentForm({ ...appointmentForm, doctor_name: event.target.value })}
-                  maxLength={200}
+                <select
+                  value={appointmentForm.doctor_id || ''}
+                  onChange={(event) => {
+                    const doctor = doctors.find((item) => item.id === Number(event.target.value))
+                    setAppointmentForm({ ...appointmentForm, doctor_id: doctor?.id ?? 0, doctor_name: doctor?.name ?? '', hospital: doctor?.hospital ?? '' })
+                  }}
                   required
-                  placeholder="Choose or enter a doctor"
-                />
-                <datalist id="healvia-doctors">
-                  {doctors.map((doctor) => (
-                    <option key={doctor.id} value={doctor.name}>
-                      {[doctor.specialty, doctor.hospital].filter(Boolean).join(' · ')}
+                >
+                  <option value="" disabled>Select a doctor</option>
+                  {doctors.filter((doctor) => doctor.hospital?.trim()).map((doctor) => (
+                    <option key={doctor.id} value={doctor.id}>
+                      {doctor.name} · {[doctor.specialty, doctor.hospital].filter(Boolean).join('·')}
                     </option>
                   ))}
-                </datalist>
+                </select>
               </label>
               <label>
                 Hospital
                 <input
                   value={appointmentForm.hospital}
-                  onChange={(event) => setAppointmentForm({ ...appointmentForm, hospital: event.target.value })}
+                  readOnly
                   maxLength={200}
                   placeholder="Hospital or clinic"
                 />
@@ -1473,10 +1667,10 @@ function Dashboard({ user, onSignOut, signingOut }: Props) {
                   <p>{formatDate(appointment.date)} {appointment.time || ''}</p>
                   {appointment.reason && <p>{appointment.reason}</p>}
                 </div>
-                {(user.role === 'admin' || user.role === 'hospital') && appointment.status === 'Pending' && (
+                {user.role === 'hospital' && appointment.status === 'Pending' && (
                   <div className="inline-actions">
                     <button className="button button-secondary" type="button" onClick={() => void changeAppointmentStatus(appointment, 'Confirmed')}>Confirm</button>
-                    <button className="text-button" type="button" onClick={() => void changeAppointmentStatus(appointment, 'Cancelled')}>Cancel</button>
+                    <button className="text-button" type="button" onClick={() => void changeAppointmentStatus(appointment, 'Rejected')}>Reject</button>
                   </div>
                 )}
               </article>

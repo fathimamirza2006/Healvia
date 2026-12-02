@@ -8415,7 +8415,7 @@
                     us.users.map(function (u) { return [u.id, hvEsc(u.name), hvEsc(u.email), hvEsc(u.phone||""), hvPill(u.role), hvPill(u.status), '<span class="viewlink" onclick="hvDeleteUser(' + u.id + ')">🗑 Delete</span>']; })) +
                     '<div class="pharmacy-box" style="margin-top:12px"><input id="auName" placeholder="Name"><input id="auEmail" placeholder="Email"><input id="auPhone" placeholder="Phone"><select id="auRole"><option>patient</option><option>doctor</option><option>pharmacy</option><option>hospital</option></select><button class="primary" onclick="hvAddUser()">+ Add User</button></div></div>';
                 h += '<div class="dgrid"><div class="dcard"><h3>📅 Appointments (live)</h3>' + hvTable(["Patient","Doctor","Date","Status",""],
-                    ap.appointments.map(function (a) { return [hvEsc(a.patient_name), hvEsc(a.doctor_name), hvEsc(a.date) + " " + hvEsc(a.time||""), hvPill(a.status), '<span class="viewlink" onclick="hvApptStatus(' + a.id + ',\'Confirmed\')">Confirm</span>']; })) + "</div>";
+                    ap.appointments.map(function (a) { return [hvEsc(a.patient_name), hvEsc(a.doctor_name), hvEsc(a.date) + " " + hvEsc(a.time||""), hvPill(a.status)]; })) + "</div>";
                 h += '<div class="dcard"><h3>👨‍⚕️ Doctors (live)</h3>' + hvTable(["Name","Specialty","Hospital"], doc.doctors.map(function (d) { return [hvEsc(d.name), hvEsc(d.specialty), hvEsc(d.hospital)]; })) +
                     '<div class="pharmacy-box" style="margin-top:10px"><input id="adName" placeholder="Dr. Name"><input id="adSpec" placeholder="Specialty"><input id="adHosp" placeholder="Hospital"><button class="primary" onclick="hvAddDoctor()">+ Add Doctor</button></div></div></div>';
                 h += '<div class="dgrid"><div class="dcard"><h3>🏥 Hospitals &amp; Clinics (live)</h3>' + hvTable(["Name","Location","Type","Status"], hos.hospitals.map(function (x) { return [hvEsc(x.name), hvEsc(x.location), hvEsc(x.type), hvPill(x.status)]; })) +
@@ -8475,8 +8475,8 @@
             var box = document.getElementById("liveHospital"); if (!box) return;
             try {
                 var ap = await hvApi("/api/appointments"), doc = await hvApi("/api/doctors");
-                var h = '<div class="dcard"><h3>📅 Hospital Appointments (live) — confirm or cancel</h3>' + hvTable(["Patient","Doctor","Date & Time","Reason","Status",""],
-                    ap.appointments.map(function (a) { return [hvEsc(a.patient_name), hvEsc(a.doctor_name), hvEsc(a.date) + " " + hvEsc(a.time||""), hvEsc(a.reason||""), hvPill(a.status), '<span class="viewlink" onclick="hvApptStatus(' + a.id + ',\'Confirmed\')">Confirm</span> · <span class="viewlink" onclick="hvApptStatus(' + a.id + ',\'Cancelled\')">Cancel</span>']; })) + "</div>";
+                var h = '<div class="dcard"><h3>📅 Hospital Appointments (live) — confirm or reject requests</h3>' + hvTable(["Patient","Doctor","Date & Time","Reason","Status",""],
+                    ap.appointments.map(function (a) { return [hvEsc(a.patient_name), hvEsc(a.doctor_name), hvEsc(a.date) + " " + hvEsc(a.time||""), hvEsc(a.reason||""), hvPill(a.status), a.status === "Pending" ? '<span class="viewlink" onclick="hvApptStatus(' + a.id + ',\'Confirmed\')">Confirm</span> ? <span class="viewlink" onclick="hvApptStatus(' + a.id + ',\'Rejected\')">Reject</span>' : ""]; })) + "</div>";
                 h += '<div class="dcard"><h3>👨‍⚕️ Our Doctors</h3>' + hvTable(["Name","Specialty","Hospital","Status"], doc.doctors.map(function (d) { return [hvEsc(d.name), hvEsc(d.specialty), hvEsc(d.hospital), hvPill(d.status)]; })) + "</div>";
                 box.innerHTML = h;
             } catch (e) { box.innerHTML = '<div class="dcard">' + hvEsc(e.message) + "</div>"; }

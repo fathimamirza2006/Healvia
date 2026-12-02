@@ -50,6 +50,14 @@ export type NearbyFacility = {
   tags: Record<string, string>
 }
 
+export function categorizeFacility(facility: NearbyFacility): 'hospital' | 'clinic' | 'pharmacy' {
+  const tags = facility.tags
+  const description = `${tags.amenity ?? ''} ${tags.healthcare ?? ''} ${tags.shop ?? ''}`.toLowerCase()
+  if (description.includes('pharmacy') || description.includes('chemist')) return 'pharmacy'
+  if (description.includes('hospital')) return 'hospital'
+  return 'clinic'
+}
+
 export type FacilityReport = {
   osm_key: string
   name: string
@@ -183,6 +191,20 @@ export function logout() {
   return request<{ success: true }>('/api/auth/logout', { method: 'POST' })
 }
 
+export function updateProfile(details: { name: string; phone: string }) {
+  return request<{ success: true; user: HealviaUser }>('/api/auth/profile', {
+    method: 'POST',
+    body: JSON.stringify(details),
+  })
+}
+
+export function changePassword(details: { current_password: string; new_password: string }) {
+  return request<{ success: true }>('/api/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify(details),
+  })
+}
+
 export function assessSymptoms(details: string, language = 'English') {
   return request<TriageResult>('/api/triage', {
     method: 'POST',
@@ -225,6 +247,10 @@ export function saveTriageReview(
 
 export function getVoiceConfig() {
   return request<{ success: true; enabled: boolean }>('/api/voice/config')
+}
+
+export function getSmsConfig() {
+  return request<{ success: true; enabled: boolean; number: string }>('/api/sms/config')
 }
 
 export async function transcribeAudio(audio: Blob, language: string) {
@@ -306,6 +332,23 @@ export function getUsers() {
       created_at: string
     }[]
   }>('/api/users')
+}
+
+export function createUser(details: {
+  name: string
+  email: string
+  password: string
+  phone: string
+  role: 'patient' | 'pharmacy' | 'hospital'
+}) {
+  return request<{ success: true; user: { id: number; name: string; email: string; role: string; status: string } }>(
+    '/api/users',
+    { method: 'POST', body: JSON.stringify(details) },
+  )
+}
+
+export function deleteUser(id: number) {
+  return request<{ success: true }>(`/api/users/${id}`, { method: 'DELETE' })
 }
 
 export function updateUserApproval(id: number, decision: 'approve' | 'reject') {
@@ -583,6 +626,7 @@ export function getAppointments() {
 }
 
 export function createAppointment(details: {
+  doctor_id?: number
   doctor_name: string
   hospital: string
   date: string
@@ -599,7 +643,7 @@ export function createAppointment(details: {
   })
 }
 
-export function updateAppointmentStatus(id: number, status: 'Confirmed' | 'Cancelled') {
+export function updateAppointmentStatus(id: number, status: 'Confirmed' | 'Rejected') {
   return request<{ success: true; appointment: Appointment }>(
     `/api/appointments/${id}/status`,
     {

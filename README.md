@@ -38,7 +38,7 @@ the [license text](https://www.apache.org/licenses/LICENSE-2.0).
 |---|---|---|---|
 | Admin | admin@example.com | admin123 | Manage users, doctors, hospitals, medicines, schemes, notifications, view all appointments & platform stats |
 | User / Patient | patient@example.com | patient123 | Book appointments, view health records, order medicines, check symptoms, find nearby care |
-| Hospital | hospital@example.com | hospital123 | View & confirm/cancel hospital appointments, view doctors |
+| Hospital | hospital@example.com | hospital123 | View and confirm/reject hospital appointments, view doctors |
 | Pharmacy | pharmacy@example.com | pharmacy123 | Manage medicine inventory & stock, confirm/ship/deliver patient orders, sales & notifications |
 
 New users can also register from the Login page:
@@ -101,8 +101,14 @@ environment settings for deployment. Keep OAuth credentials blank in
 Flask • SQLite • Leaflet/OpenStreetMap + Overpass API • Gemini (optional voice transcription)
 
 ## FastAPI and React migration preview
-The existing Flask app remains the working, feature-complete version while the
-migration is in progress. The React/FastAPI preview now includes account
+The existing Flask app remains the feature-complete version while the migration
+is in progress. The React interface now follows the existing Healvia home-page
+navigation and visual style, with separate symptom, nearby-care, and medicine
+screens connected to FastAPI. Core role workflows are available in React,
+including profile/password settings, account creation and deletion, notification
+read status, and on-device voice transcription. Some presentation details remain
+different: React uses a filtered facility list and map embed instead of Flask's
+interactive Leaflet map and in-page turn-by-turn navigation. The React/FastAPI app includes account
 registration and sign-in, conservative symptom guidance, nearby-care search,
 pharmacy inventory and medicine availability, appointment requests, medicine
 orders, private patient health records, health schemes, notifications,
@@ -113,8 +119,8 @@ management, SMS settings, and Google Admin authorization. Symptom-review labels
 require an Admin attestation of qualified-clinician review; the app does not
 verify credentials or automatically retrain a model. Google sign-in and SMS delivery require provider
 configuration; automatic SMS remains disabled unless explicitly enabled.
-Inbound SMS and legacy SQLite data migration are not included. Both apps use
-separate databases: the new PostgreSQL schema is empty until data is
+Twilio inbound SMS replies are included. Legacy SQLite data migration is not
+included. Both apps use separate databases: the new PostgreSQL schema is empty until data is
 deliberately migrated. The triage implementation is a local multilingual NLP
 prototype, not a trained or clinically validated ML model. Continue using the
 Flask app for features not yet available in the new preview.
@@ -133,6 +139,11 @@ myvenv\Scripts\alembic.exe upgrade head
 myvenv\Scripts\uvicorn.exe backend.healvia_api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
+FastAPI's `http://127.0.0.1:8000/docs` is the API reference, not the Healvia
+interface. In a second terminal, start the React frontend with the commands
+below and open `http://127.0.0.1:5173`. The Vite development server proxies API
+and static-image requests to FastAPI.
+
 The isolated toy ML classifier is available separately from real triage at
 `POST http://127.0.0.1:8000/api/triage/demo-ml` (FastAPI) or
 `POST http://127.0.0.1:5000/api/triage/demo-ml` (Flask). For example:
@@ -144,7 +155,7 @@ The isolated toy ML classifier is available separately from real triage at
 Its arbitrary `demo_group_*` result only demonstrates text-classification
 plumbing. It must not be used or described as a medical urgency prediction.
 
-In a second terminal, start the React development server:
+Start the React development server:
 
 ```powershell
 npm --prefix frontend install
@@ -168,19 +179,23 @@ Optional integrations:
   `HEALVIA_GOOGLE_REDIRECT_URI` to that exact URI. `GOOGLE_REDIRECT_URI` remains
   the callback setting for the existing Flask app. Set `HEALVIA_FRONTEND_URL`
   to the React app's origin (normally `http://localhost:5173`).
-- **Voice transcription:** requires `GEMINI_API_KEY`. The user must explicitly
-  consent before a recording is sent to Google Gemini; recordings are size
-  limited and temporary uploaded files are deleted after transcription. Voice
-  transcription is separate from local multilingual typed-symptom NLP.
+- **Voice transcription:** the React app can transcribe on-device with the
+  bundled Whisper model after the browser caches it. Optional Google Gemini
+  transcription requires `GEMINI_API_KEY` and explicit user consent; recordings
+  are size limited and temporary uploaded files are deleted after transcription.
+  Voice transcription is separate from local multilingual typed-symptom NLP.
 - **AI support assistant:** disabled by default; set
   `HEALVIA_SUPPORT_AI_ENABLED=true` only after reviewing the provider's billing
   and privacy terms. Users must consent before an app-use question is sent to
   Google. Medical questions are redirected and are not sent to the model.
 - **SMS:** configure `SMS_PROVIDER` and the matching Fast2SMS or Twilio
   credentials. The React Admin page sends a test only when an Admin clicks the
-  button; test messages may use paid credits. Automated notices are disabled
-  by default; set `HEALVIA_AUTO_SMS_ENABLED=true` only after verifying delivery
-  and costs. The React/FastAPI preview does not accept inbound SMS.
+  button; test messages may use paid credits. Twilio inbound SMS replies support
+  `HELP`, symptom urgency guidance, and `MED <medicine>` availability lookup at
+  `/api/sms/incoming`. Automated notices are disabled by default; set
+  `HEALVIA_AUTO_SMS_ENABLED=true` only after verifying delivery and costs.
+  Fast2SMS supports outbound SMS only; inbound replies require Twilio webhook
+  configuration.
 
 ## Run locally (any browser)
 ```

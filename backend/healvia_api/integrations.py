@@ -1,4 +1,7 @@
 import base64
+import hashlib
+import hmac
+import html
 import json
 import logging
 import os
@@ -18,7 +21,7 @@ import httpx
 from authlib.integrations.base_client.errors import OAuthError
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -27,7 +30,8 @@ from werkzeug.security import generate_password_hash
 
 from .auth import require_roles
 from .database import get_db
-from .models import AdminAuthorization, Notification, SmsLog, SupportTicket, User
+from .models import AdminAuthorization, MedicineInventory, Notification, Pharmacy, SmsLog, SupportTicket, User
+from .triage import assess_symptoms
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -626,6 +630,66 @@ def support_assistant(
             "ticket_id": ticket.id,
         }
     return {"success": True, "answer": answer.strip(), "ticket_created": False}
+
+
+@router.post("/sms/incoming", response_class=Response)
+async def incoming_sms(request: Request, db: DatabaseSession) -> Response:
+    """Twilio-compatible SMS reply for basic triage guidance and medicine lookup."""
+    form = await request.form()
+    token = os.getenv("TWILIO_AUTH_TOKEN", "")
+    if not token and os.getenv("APP_ENV", "development").strip().lower() == "production":
+        return Response("Forbidden", status_code=403)
+    if token:
+        url = str(request.url)
+        if request.headers.get("x-forwarded-proto", "").lower() == "https":
+            url = url.replace("http://", "https://", 1)
+        signature_payload = url + "".join(
+            f"{key}{form[key]}" for key in sorted(form.keys())
+        )
+        expected = base64.b64encode(
+            hmac.new(token.encode(), signature_payload.encode(), hashlib.sha1).digest()
+        ).decode()
+        supplied = request.headers.get("X-Twilio-Signature", "")
+        if not hmac.compare_digest(expected, supplied):
+            return Response("Forbidden", status_code=403)
+
+    body = str(form.get("Body", "")).strip()
+    if body.lower().startswith("med "):
+        medicine = body[4:].strip()
+        if not medicine:
+            reply = "Send MED followed by a medicine name, for example MED paracetamol."
+        else:
+            rows = db.execute(
+                select(Pharmacy.name, Pharmacy.phone)
+                .join(MedicineInventory, MedicineInventory.pharmacy_id == Pharmacy.id)
+                .where(
+                    MedicineInventory.available == 1,
+                    MedicineInventory.quantity > 0,
+                    func.lower(MedicineInventory.medicine_name).contains(medicine.lower()),
+                )
+                .limit(3)
+            ).all()
+            reply = (
+                "In stock: "
+                + "; ".join(f"{name} {phone or ''}".strip() for name, phone in rows)
+                + ". Call before visiting."
+                if rows
+                else f"No pharmacy has reported {medicine} in stock."
+            )
+    elif body.lower() in {"help", ""}:
+        reply = "Healvia: send your symptoms (e.g. fever 2 days) for general urgency guidance, or MED <medicine> to find a pharmacy. Emergency: call 108."
+    else:
+        result = assess_symptoms([], body, "English")
+        reply = f"Healvia: {result['urgency']}. {result['message']} Emergency: call 108."
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><Response><Message>{html.escape(reply[:300])}</Message></Response>'
+    return Response(xml, media_type="text/xml")
+
+
+@router.get("/sms/config")
+def sms_configuration() -> dict[str, object]:
+    number = os.getenv("TWILIO_FROM", "").strip()
+    enabled = bool(number and os.getenv("TWILIO_ACCOUNT_SID") and os.getenv("TWILIO_AUTH_TOKEN"))
+    return {"success": True, "enabled": enabled, "number": number if enabled else ""}
 
 
 @router.get("/voice/config")

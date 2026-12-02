@@ -1,10 +1,12 @@
 import logging
 import os
+from pathlib import Path
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 from dotenv import load_dotenv
 from sqlalchemy import Engine, text
@@ -42,6 +44,11 @@ def create_app(database_url: str | None = None) -> FastAPI:
         version="0.1.0",
         description="FastAPI migration target for the Healvia rural healthcare platform.",
         lifespan=lifespan,
+    )
+    application.mount(
+        "/static",
+        StaticFiles(directory=Path(__file__).resolve().parents[2] / "static"),
+        name="static",
     )
     application.state.engine = engine
     application.state.session_factory = (

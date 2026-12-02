@@ -51,6 +51,7 @@ class InventoryUpdate(BaseModel):
 
 
 class AppointmentCreate(BaseModel):
+    doctor_id: int | None = Field(default=None, gt=0)
     doctor_name: str = Field(min_length=1, max_length=200)
     hospital: str = Field(default="", max_length=200)
     date: str = Field(min_length=1, max_length=30)
@@ -516,7 +517,10 @@ def list_appointments(
     if user.role == "patient":
         query = query.where(Appointment.patient_id == user.id)
     elif user.role == "hospital":
-        query = query.where(Appointment.hospital == (user.org_name or ""))
+        query = query.where(
+            func.lower(func.trim(Appointment.hospital))
+            == (user.org_name or "").strip().lower()
+        )
     rows = db.scalars(
         query.order_by(Appointment.date.desc(), Appointment.id.desc())
     ).all()
@@ -533,13 +537,22 @@ def create_appointment(
     db: DatabaseSession,
 ) -> dict[str, object]:
     doctor_name = payload.doctor_name.strip()
+    hospital_name = payload.hospital.strip()
+    if payload.doctor_id is not None:
+        doctor = db.get(Doctor, payload.doctor_id)
+        if doctor is None or (doctor.status or "Active") != "Active":
+            raise HTTPException(status_code=404, detail="Selected doctor was not found or is inactive.")
+        doctor_name = doctor.name.strip()
+        hospital_name = (doctor.hospital or "").strip()
     if not doctor_name:
         raise HTTPException(status_code=400, detail="Doctor and date are required.")
+    if not hospital_name:
+        raise HTTPException(status_code=400, detail="Choose a doctor associated with a hospital.")
     appointment = Appointment(
         patient_id=user.id,
         patient_name=user.name,
         doctor_name=doctor_name,
-        hospital=payload.hospital.strip(),
+        hospital=hospital_name,
         date=payload.date.strip(),
         time=payload.time.strip(),
         reason=payload.reason.strip(),
@@ -553,13 +566,13 @@ def create_appointment(
         f"{user.name} requested {doctor_name} on {payload.date} {payload.time}".strip(),
         "Appointment",
         role="hospital",
-        org=payload.hospital.strip(),
+        org=hospital_name,
     )
-    if payload.hospital.strip():
+    if hospital_name:
         hospital_phone = db.scalar(
             select(User.phone).where(
                 User.role == "hospital",
-                func.lower(User.org_name) == payload.hospital.strip().lower(),
+                func.lower(User.org_name) == hospital_name.lower(),
                 User.phone.is_not(None),
                 User.phone != "",
             )
@@ -567,7 +580,7 @@ def create_appointment(
         if not hospital_phone:
             hospital_phone = db.scalar(
                 select(Hospital.phone).where(
-                    func.lower(Hospital.name) == payload.hospital.strip().lower(),
+                    func.lower(Hospital.name) == hospital_name.lower(),
                     Hospital.phone.is_not(None),
                     Hospital.phone != "",
                 )
@@ -590,17 +603,19 @@ def create_appointment(
 def update_appointment_status(
     appointment_id: int,
     payload: StatusUpdate,
-    user: Annotated[User, Depends(require_roles("admin", "hospital"))],
+    user: Annotated[User, Depends(require_roles("hospital"))],
     db: DatabaseSession,
 ) -> dict[str, object]:
     status = payload.status.strip().title()
-    if status not in {"Confirmed", "Cancelled"}:
-        raise HTTPException(status_code=400, detail="Choose Confirmed or Cancelled.")
+    if status not in {"Confirmed", "Rejected"}:
+        raise HTTPException(status_code=400, detail="Choose Confirmed or Rejected.")
     appointment = db.get(Appointment, appointment_id)
     if appointment is None:
         raise HTTPException(status_code=404, detail="Appointment not found.")
-    if user.role == "hospital" and appointment.hospital != (user.org_name or ""):
+    if (appointment.hospital or "").strip().casefold() != (user.org_name or "").strip().casefold():
         raise HTTPException(status_code=403, detail="You can only update your hospital's appointments.")
+    if appointment.status != "Pending":
+        raise HTTPException(status_code=409, detail="Only pending appointments can be reviewed.")
     appointment.status = status
     if appointment.patient_id is not None:
         patient = db.get(User, appointment.patient_id)
@@ -804,15 +819,45 @@ def create_user(
         raise HTTPException(status_code=400, detail="Enter a valid email address.")
     if role not in {"patient", "pharmacy", "hospital"}:
         raise HTTPException(status_code=400, detail="Choose a valid non-admin account type.")
+    if not payload.name.strip():
+        raise HTTPException(status_code=400, detail="Enter a name.")
+    now = _now()
+    organization = payload.name.strip()
+    facility_id = None
+    if role == "pharmacy":
+        pharmacy = Pharmacy(
+            name=organization,
+            owner_name=organization,
+            phone=payload.phone.strip(),
+            address="",
+            created_at=now,
+        )
+        db.add(pharmacy)
+        db.flush()
+        facility_id = pharmacy.id
+    elif role == "hospital":
+        hospital = Hospital(
+            name=organization,
+            location="",
+            type="Hospital",
+            phone=payload.phone.strip(),
+            email=email,
+            status="Active",
+            created_at=now,
+        )
+        db.add(hospital)
+        db.flush()
+        facility_id = hospital.id
     account = User(
         name=payload.name.strip(),
         email=email,
         phone=payload.phone.strip(),
         password_hash=generate_password_hash(payload.password),
         role=role,
-        org_name=payload.name.strip() if role in {"pharmacy", "hospital"} else None,
+        org_name=organization if role in {"pharmacy", "hospital"} else None,
+        ref_id=facility_id,
         status="Active",
-        created_at=_now(),
+        created_at=now,
     )
     db.add(account)
     try:
@@ -1069,7 +1114,10 @@ def list_notifications(
                 ),
                 Notification.target_user_id == user.id,
                 (Notification.target_role == "hospital")
-                & (Notification.target_org == (user.org_name or "")),
+                & (
+                    func.lower(func.trim(Notification.target_org))
+                    == (user.org_name or "").strip().lower()
+                ),
                 (Notification.target_role == "pharmacy")
                 & (Notification.target_ref == user.ref_id),
             )
@@ -1125,7 +1173,8 @@ def mark_notification_read(
         or notification.target_user_id == user.id
         or (
             notification.target_role == "hospital"
-            and notification.target_org == (user.org_name or "")
+            and (notification.target_org or "").strip().casefold()
+            == (user.org_name or "").strip().casefold()
         )
         or (
             notification.target_role == "pharmacy"

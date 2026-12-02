@@ -959,13 +959,18 @@ def init_v2_database():
                       ("General Hospital","Delhi","Government"),("Rural Care Clinic","Lucknow","Clinic")]:
                 c.execute("INSERT INTO hospitals(name,location,type,created_at) VALUES(?,?,?,?)", (*h, now))
         if not c.execute("SELECT COUNT(*) FROM doctors").fetchone()[0]:
-            for d in [("Dr. Sana Rizvi","Dermatologist","City Hospital"),("Dr. Khan","General Physician","Health Care Center"),
-                      ("Dr. Ayesha Malik","Cardiologist","General Hospital"),("Dr. Ahmed Khan","Pediatrician","City Hospital")]:
+            for d in [("Dr. Sana Rizvi","Dermatologist","City Care Hospital"),("Dr. Khan","General Physician","Health Care Center"),
+                      ("Dr. Ayesha Malik","Cardiologist","General Hospital"),("Dr. Ahmed Khan","Pediatrician","City Care Hospital")]:
                 c.execute("INSERT INTO doctors(name,specialty,hospital,created_at) VALUES(?,?,?,?)", (*d, now))
+        # Older demo databases used "City Hospital", which did not match the
+        # seeded demo hospital account "City Care Hospital". Normalize those
+        # demo doctor records and their unowned sample appointments on startup.
+        c.execute("UPDATE doctors SET hospital='City Care Hospital' WHERE name IN ('Dr. Sana Rizvi','Dr. Ahmed Khan') AND lower(trim(COALESCE(hospital,'')))='city hospital'")
+        c.execute("UPDATE appointments SET hospital=(SELECT hospital FROM doctors WHERE lower(name)=lower(appointments.doctor_name) ORDER BY id LIMIT 1) WHERE patient_id IS NULL AND doctor_name IN ('Dr. Sana Rizvi','Dr. Ahmed Khan')")
         if not c.execute("SELECT COUNT(*) FROM appointments").fetchone()[0]:
-            for a in [("Ayesha Khan","Dr. Sana Rizvi","General Hospital","2026-11-28","11:30 AM","Skin check","Pending"),
+            for a in [("Ayesha Khan","Dr. Sana Rizvi","City Care Hospital","2026-11-28","11:30 AM","Skin check","Pending"),
                       ("Rizwan Ahmed","Dr. Khan","City Care Hospital","2026-11-28","10:00 AM","Fever","Confirmed"),
-                      ("Sana Fatima","Dr. Ahmed Khan","General Hospital","2026-11-27","04:30 PM","Follow-up","Confirmed"),
+                      ("Sana Fatima","Dr. Ahmed Khan","City Care Hospital","2026-11-27","04:30 PM","Follow-up","Confirmed"),
                       ("Mohammed Ali","Dr. Sana Rizvi","City Care Hospital","2026-11-27","02:15 PM","Checkup","Pending"),
                       ("Fatima Noor","Dr. Khan","City Care Hospital","2026-11-27","01:00 PM","Consultation","Confirmed")]:
                 c.execute("INSERT INTO appointments(patient_name,doctor_name,hospital,date,time,reason,status,created_at) VALUES(?,?,?,?,?,?,?,?)", (*a, now))
@@ -1436,14 +1441,20 @@ def api_hospitals():
 def api_appointments():
     u = current_user(); conn = get_db(); c = conn.cursor()
     if request.method == "POST":
+        if u["role"] != "patient":
+            conn.close(); return jsonify({"success": False, "message": "Only patients can request appointments."}), 403
         d = request.get_json(silent=True) or {}
         if not d.get("doctor_name") or not d.get("date"):
             conn.close(); return jsonify({"success": False, "message": "Doctor and date are required."}), 400
+        doctor = c.execute("SELECT name,hospital FROM doctors WHERE lower(name)=lower(?) AND lower(COALESCE(hospital,''))=lower(?) ORDER BY id LIMIT 1", (d.get("doctor_name", "").strip(), d.get("hospital", "").strip())).fetchone()
+        if not doctor or not (doctor["hospital"] or "").strip():
+            conn.close(); return jsonify({"success": False, "message": "Choose a doctor associated with a hospital."}), 400
+        doctor_name, hosp = doctor["name"], doctor["hospital"].strip()
         c.execute("INSERT INTO appointments(patient_id,patient_name,doctor_name,hospital,date,time,reason,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-            (u["id"] if u["role"]=="patient" else d.get("patient_id"), d.get("patient_name") or u["name"], d["doctor_name"],
-             d.get("hospital",""), d["date"], d.get("time",""), d.get("reason",""), "Pending", datetime.now().isoformat(timespec="seconds")))
+            (u["id"], u["name"], doctor_name,
+             hosp, d["date"], d.get("time",""), d.get("reason",""), "Pending", datetime.now().isoformat(timespec="seconds")))
         conn.commit(); conn.close()
-        who, hosp = d.get("patient_name") or u["name"], d.get("hospital", "")
+        who, hosp = u["name"], doctor["hospital"].strip()
         when = f"{d['date']} {d.get('time', '')}".strip()
         notify("🗓 New appointment request", f"{who} wants to see {d['doctor_name']} on {when}. Reason: {d.get('reason') or '-'}", "Appointment", role="hospital", org=hosp)
         if u["role"] == "patient":
@@ -1453,15 +1464,25 @@ def api_appointments():
         return jsonify({"success": True, "message": "Appointment booked. The hospital has been notified."})
     q = "SELECT * FROM appointments"; args = []
     if u["role"] == "patient": q += " WHERE patient_id=? OR patient_name=?"; args = [u["id"], u["name"]]
-    elif u["role"] == "hospital" and u.get("org_name"): q += " WHERE hospital=?"; args = [u["org_name"]]
+    elif u["role"] == "hospital": q += " WHERE lower(hospital)=lower(?)"; args = [u.get("org_name") or ""]
     rows = c.execute(q + " ORDER BY date DESC, id DESC", args).fetchall(); conn.close()
     return jsonify({"success": True, "appointments": [dict(r) for r in rows]})
 
 @app.route("/api/appointments/<int:aid>/status", methods=["PATCH"])
-@require_role("admin","hospital","doctor")
+@require_role("hospital")
 def api_appt_status(aid):
-    st = (request.get_json(silent=True) or {}).get("status","Confirmed")
+    raw_status = (request.get_json(silent=True) or {}).get("status", "")
+    st = raw_status.strip().title() if isinstance(raw_status, str) else ""
+    if st not in ("Confirmed", "Rejected"):
+        return jsonify({"success": False, "message": "Choose Confirmed or Rejected."}), 400
     conn = get_db(); a = conn.execute("SELECT * FROM appointments WHERE id=?", (aid,)).fetchone()
+    if not a:
+        conn.close(); return jsonify({"success": False, "message": "Appointment not found."}), 404
+    u = current_user()
+    if (a["hospital"] or "").strip().casefold() != (u.get("org_name") or "").strip().casefold():
+        conn.close(); return jsonify({"success": False, "message": "You can only update your hospital's appointments."}), 403
+    if a["status"] != "Pending":
+        conn.close(); return jsonify({"success": False, "message": "Only pending appointments can be reviewed."}), 409
     conn.execute("UPDATE appointments SET status=? WHERE id=?", (st, aid)); conn.commit(); conn.close()
     if a and a["patient_id"] and a["status"] != st:
         msg = f"Your appointment with {a['doctor_name']} on {a['date']} {a['time'] or ''} was {st.lower()}."
@@ -1532,7 +1553,8 @@ def api_notifications():
         rows = c.execute("SELECT * FROM notifications ORDER BY id DESC LIMIT 100").fetchall()
     else:
         rows = c.execute("SELECT * FROM notifications WHERE target_role IN ('all','') OR target_role IS NULL OR target_user_id=? "
-                         "OR (target_role='hospital' AND target_org=?) OR (target_role='pharmacy' AND target_ref=?) ORDER BY id DESC LIMIT 100",
+                         "OR (target_role='hospital' AND lower(trim(COALESCE(target_org,'')))=lower(trim(COALESCE(?,'')))) "
+                         "OR (target_role='pharmacy' AND target_ref=?) ORDER BY id DESC LIMIT 100",
                          (u["id"], u.get("org_name"), u.get("ref_id"))).fetchall()
     conn.close()
     return jsonify({"success": True, "notifications": [dict(r) for r in rows]})

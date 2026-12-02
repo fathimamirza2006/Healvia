@@ -34,6 +34,16 @@ class RegisterRequest(BaseModel):
     org_name: str | None = Field(default=None, max_length=200)
 
 
+class ProfileUpdateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    phone: str = Field(default="", max_length=50)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=6, max_length=1024)
+
+
 def public_user(user: User | None) -> dict[str, object] | None:
     if user is None:
         return None
@@ -269,3 +279,32 @@ def logout(request: Request) -> dict[str, bool]:
 @router.get("/me")
 def me(request: Request, db: DatabaseSession) -> dict[str, object]:
     return {"success": True, "user": public_user(current_user(request, db))}
+
+
+@router.post("/auth/profile")
+def update_profile(
+    payload: ProfileUpdateRequest,
+    user: Annotated[User, Depends(require_roles("patient", "pharmacy", "hospital", "admin"))],
+    db: DatabaseSession,
+) -> dict[str, object]:
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Enter your name.")
+    user.name = name
+    user.phone = payload.phone.strip()
+    db.commit()
+    db.refresh(user)
+    return {"success": True, "user": public_user(user)}
+
+
+@router.post("/auth/change-password")
+def change_password(
+    payload: PasswordChangeRequest,
+    user: Annotated[User, Depends(require_roles("patient", "pharmacy", "hospital", "admin"))],
+    db: DatabaseSession,
+) -> dict[str, bool]:
+    if not check_password_hash(user.password_hash, payload.current_password):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    user.password_hash = generate_password_hash(payload.new_password)
+    db.commit()
+    return {"success": True}
