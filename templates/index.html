@@ -1506,6 +1506,8 @@
             background:#f2faf6;padding:8px 10px!important;font-size:13px;font-weight:700;color:var(--hv-dark);cursor:pointer;min-width:150px;text-transform:none;letter-spacing:0}
         .nav-pick select:focus{outline:2px solid #0b7a5544;border-color:var(--hv-green)!important}
         .nav-pick.account select{background:linear-gradient(135deg,var(--hv-green),var(--hv-dark));color:#fff;border-color:var(--hv-dark)!important}
+        .nav-pick.account .dashboard-link{background:linear-gradient(135deg,var(--hv-green),var(--hv-dark));color:#fff;border:1px solid var(--hv-dark);border-radius:10px;padding:9px 12px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+        .nav-pick.account .dashboard-link:hover{filter:brightness(1.08)}
         .nav-pick.account select option{color:#10231c;background:#fff}
         .nav-actions .status{align-self:center}
         @media(max-width:820px){.nav-actions{margin-left:0}.nav-pick select{min-width:132px}}
@@ -8347,6 +8349,27 @@
             var st = document.querySelector("nav .status");
             if (st) st.textContent = HV_USER ? ("● " + HV_USER.name + " • " + HV_USER.role) : "● AI Healthcare Assistant";
         }
+        function hvSyncAccountAction() {
+            var account = document.querySelector("nav .nav-pick.account"), picker = document.getElementById("navRole");
+            if (account && picker) {
+                var dashboard = account.querySelector(".dashboard-link");
+                if (HV_USER) {
+                    picker.style.display = "none";
+                    if (!dashboard) {
+                        dashboard = document.createElement("button"); dashboard.type = "button"; dashboard.className = "dashboard-link";
+                        dashboard.onclick = function () { showPage(HV_ROLE_PAGE[HV_USER.role] || "patient"); };
+                        account.appendChild(dashboard);
+                    }
+                    dashboard.textContent = "Open " + (HV_USER.role === "patient" ? "patient" : HV_USER.role) + " dashboard";
+                    dashboard.setAttribute("aria-label", "Open your " + HV_USER.role + " dashboard");
+                } else {
+                    picker.style.display = "";
+                    if (dashboard) dashboard.remove();
+                }
+            }
+        }
+        var _hvSyncNav = hvSyncNav;
+        hvSyncNav = function () { _hvSyncNav(); hvSyncAccountAction(); };
         /* guard dashboards + load live data, wrapping the original showPage (maps untouched) */
         var _hvOrigShowPage = showPage;
         showPage = function (p) {
@@ -8527,24 +8550,40 @@
             };
             var error = params.get("google_error");
             if (error) {
-                if (message) message.textContent = errors[error] || "Google sign-in could not be completed.";
-                window.history.replaceState(null, "", window.location.pathname);
+                (async function () {
+                    try {
+                        var active = await hvApi("/api/me");
+                        if (active.user) {
+                            HV_USER = active.user; localStorage.setItem("healviaUser", JSON.stringify(active.user));
+                            hvSyncNav(); showPage(HV_ROLE_PAGE[active.user.role] || "patient");
+                            if (message) message.textContent = "";
+                        } else {
+                            HV_USER = null; localStorage.removeItem("healviaUser"); hvSyncNav();
+                            if (message) message.textContent = errors[error] || "Google sign-in could not be completed.";
+                        }
+                    } catch (e) { if (message) message.textContent = errors[error] || "Google sign-in could not be completed."; }
+                    finally { window.history.replaceState(null, "", window.location.pathname); }
+                })();
                 return;
             }
-            if (params.get("google_auth") !== "success") return;
-
+            var googleSuccess = params.get("google_auth") === "success";
             (async function () {
                 try {
                     var result = await hvApi("/api/me");
-                    if (!result.user) throw new Error("Google sign-in did not create an active Healvia session. Please try again.");
+                    if (!result.user) {
+                        HV_USER = null; localStorage.removeItem("healviaUser"); hvSyncNav();
+                        if (googleSuccess && message) message.textContent = "Google sign-in did not create an active Healvia session. Please try again.";
+                        return;
+                    }
                     HV_USER = result.user;
                     localStorage.setItem("healviaUser", JSON.stringify(result.user));
                     hvSyncNav();
-                    showPage(HV_ROLE_PAGE[result.user.role] || "patient");
+                    var currentPage = document.querySelector(".spage.on");
+                    if (googleSuccess || (currentPage && (currentPage.id === "sp-home" || currentPage.id === "sp-login"))) showPage(HV_ROLE_PAGE[result.user.role] || "patient");
                 } catch (e) {
-                    if (message) message.textContent = e.message;
+                    if (googleSuccess && message) message.textContent = e.message;
                 } finally {
-                    window.history.replaceState(null, "", window.location.pathname);
+                    if (googleSuccess) window.history.replaceState(null, "", window.location.pathname);
                 }
             })();
         }

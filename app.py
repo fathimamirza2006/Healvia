@@ -1499,13 +1499,36 @@ def api_orders():
 @app.route("/api/orders/<int:oid>/status", methods=["PATCH"])
 @require_role("admin","pharmacy")
 def api_order_status(oid):
-    st = (request.get_json(silent=True) or {}).get("status","Confirmed")
-    conn = get_db(); o = conn.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
-    conn.execute("UPDATE orders SET status=? WHERE id=?", (st, oid)); conn.commit(); conn.close()
-    if o and o["patient_id"] and o["status"] != st:
+    st = (request.get_json(silent=True) or {}).get("status", "Confirmed")
+    st = st.strip().title() if isinstance(st, str) else ""
+    if st not in ("Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"):
+        return jsonify({"success": False, "message": "Choose a valid order status."}), 400
+    conn = get_db()
+    o = conn.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone()
+    if not o:
+        conn.close()
+        return jsonify({"success": False, "message": "Order not found."}), 404
+    actor = current_user()
+    if actor["role"] == "pharmacy" and actor.get("ref_id") != o["pharmacy_id"]:
+        conn.close()
+        return jsonify({"success": False, "message": "You can only update your pharmacy's orders."}), 403
+    patient_id = o["patient_id"]
+    if not patient_id and o["patient_name"]:
+        matches = conn.execute(
+            "SELECT id FROM users WHERE role='patient' AND lower(trim(name))=lower(trim(?)) ORDER BY id LIMIT 2",
+            (o["patient_name"],),
+        ).fetchall()
+        if len(matches) == 1:
+            patient_id = matches[0]["id"]
+            conn.execute("UPDATE orders SET patient_id=? WHERE id=?", (patient_id, oid))
+    changed = o["status"] != st
+    conn.execute("UPDATE orders SET status=? WHERE id=?", (st, oid))
+    conn.commit()
+    conn.close()
+    if changed and patient_id:
         msg = f"Your order for {o['medicine']} from {o['pharmacy_name']} is now {st.lower()}."
-        notify(f"Order {st}", msg, "Order", user_id=o["patient_id"], role="user")
-        send_sms(phone_of("id=?", (o["patient_id"],)), "Healvia: " + msg)
+        notify(f"Order {st}", msg, "Order", user_id=patient_id, role="user")
+        send_sms(phone_of("id=?", (patient_id,)), "Healvia: " + msg)
     return jsonify({"success": True})
 
 @app.route("/api/records/patients", methods=["GET"])
