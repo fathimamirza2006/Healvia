@@ -481,6 +481,8 @@
       alert(d.message);
     } catch (e) { alert(e.message || "Could not send the report. Try again."); }
   };
-  /* hide one-click demo logins unless the server is in demo mode */
-  fetch("/api/config").then(function (r) { return r.json(); }).then(function (c) { if (!c.demo) document.querySelectorAll(".qa").forEach(function (x) { x.style.display = "none"; }); }).catch(function () {});
+  /* Demo mode controls sample accounts and data, not dashboard features. */
+  fetch("/api/config").then(function (r) { return r.json(); }).then(function (config) {
+    if (!config.demo) document.querySelectorAll("[data-demo-only]").forEach(function (element) { element.style.display = "none"; });
+  }).catch(function () {});
 })();

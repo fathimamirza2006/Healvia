@@ -2236,8 +2236,8 @@
                 <input id="loginPassword" type="password" placeholder="Your password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
                 <button class="primary" style="width:100%;margin-top:16px" onclick="doLogin()">Login</button>
                 <p id="loginResult" style="font-size:13px;margin-top:10px"></p>
-                <div class="welcome-or">Demo accounts — one click</div>
-                <div class="qa-grid">
+                <div class="welcome-or" data-demo-only>Demo accounts — one click</div>
+                <div class="qa-grid" data-demo-only>
                     <div class="qa mint" onclick="quickLogin('admin@example.com','admin123')"><span>🛡️</span>Admin</div>
                     <div class="qa blue" onclick="quickLogin('patient@example.com','patient123')"><span>👤</span>User / Patient</div>
                     <div class="qa lav" onclick="quickLogin('hospital@example.com','hospital123')"><span>🏥</span>Hospital</div>
@@ -2255,7 +2255,7 @@
                     <button class="secondary" style="width:100%" onclick="doRegister()">Create Account</button>
                     <p id="regResult" style="font-size:13px;margin-top:8px"></p>
                 </div>
-                <p style="font-size:12px;margin-top:12px;color:#667085;text-align:center">Demo passwords: admin123 / patient123 / hospital123 / pharmacy123<br>Patients can login immediately after registering. Pharmacy &amp; Hospital accounts must be approved by Admin first.</p>
+                <p data-demo-only style="font-size:12px;margin-top:12px;color:#667085;text-align:center">Demo passwords: admin123 / patient123 / hospital123 / pharmacy123<br>Patients can login immediately after registering. Pharmacy &amp; Hospital accounts must be approved by Admin first.</p>
             </div>
         </div>
     </div>
@@ -8169,7 +8169,7 @@
 
     <script>
         /* ================= HEALVIA LIVE APP (auth + real data) ================= */
-        var HV_USER = null, HV_PENDING_ROLE = null;
+        var HV_USER = null, HV_PENDING_ROLE = null, HV_AUTH_READY = Promise.resolve();
         try { HV_USER = JSON.parse(localStorage.getItem("healviaUser") || "null"); } catch (e) { HV_USER = null; }
         var HV_ROLE_PAGE = { admin: "admin", patient: "patient", hospital: "hospital", pharmacy: "pharmacy" };
         async function hvApi(url, opts) {
@@ -8185,8 +8185,6 @@
         function hvPill(st) { var c = { Confirmed: "green", Delivered: "green", Active: "green", Pending: "orange", Shipped: "blue", Processing: "blue", Cancelled: "red", Rejected: "red", Unread: "orange", Read: "grey" }[st] || "grey"; return '<span class="pill ' + c + '">' + hvEsc(st) + '</span>'; }
 
         function goRole(role) {
-            if (HV_USER && HV_USER.role === role) { showPage(HV_ROLE_PAGE[role]); return; }
-            if (HV_USER && HV_USER.role !== role) { alert("You are logged in as " + HV_USER.role + ". Logout first to switch roles."); showPage(HV_ROLE_PAGE[HV_USER.role]); return; }
             if (["patient", "hospital", "pharmacy", "admin"].indexOf(role) === -1) return;
             HV_PENDING_ROLE = role;
             var googleLink = document.getElementById("googleLoginLink");
@@ -8204,6 +8202,12 @@
             if (regBox) regBox.style.display = role === "admin" ? "none" : "block";
             if (adminNotice) adminNotice.style.display = role === "admin" ? "block" : "none";
             showPage("login");
+            Promise.resolve(HV_AUTH_READY).then(function () {
+                if (!HV_USER) return;
+                if (HV_USER.role === role) { showPage(HV_ROLE_PAGE[role]); return; }
+                alert("You are logged in as " + HV_USER.role + ". Logout first to switch roles.");
+                showPage(HV_ROLE_PAGE[HV_USER.role]);
+            });
         }
         async function quickLogin(email, pw) {
             document.getElementById("loginEmail").value = email; document.getElementById("loginPassword").value = pw;
@@ -8212,6 +8216,7 @@
         async function doLogin() {
             var out = document.getElementById("loginResult");
             try {
+                await HV_AUTH_READY;
                 var d = await hvApi("/api/auth/login", { method: "POST", body: JSON.stringify({ email: document.getElementById("loginEmail").value, password: document.getElementById("loginPassword").value, role: HV_PENDING_ROLE || "" }) });
                 HV_USER = d.user; localStorage.setItem("healviaUser", JSON.stringify(d.user));
                 out.innerHTML = "✅ Welcome, " + hvEsc(d.user.name) + " (" + d.user.role + ")";
@@ -8434,7 +8439,10 @@
                     localStorage.setItem("healviaLang", selected);
                     ["navLanguage", "language"].forEach(function (otherId) {
                         var other = document.getElementById(otherId);
-                        if (other && other !== source) other.value = selected;
+                        if (other && other !== source && other.value !== selected) {
+                            other.value = selected;
+                            other.dispatchEvent(new Event("change", { bubbles: true }));
+                        }
                     });
                     document.querySelectorAll("#chips span").forEach(function (chip) {
                         chip.classList.toggle("on", chip.dataset.l === selected);
@@ -8468,7 +8476,7 @@
                 return;
             }
             var googleSuccess = params.get("google_auth") === "success";
-            (async function () {
+            return (async function () {
                 try {
                     var result = await hvApi("/api/me");
                     if (!result.user) {
@@ -8488,10 +8496,10 @@
                 }
             })();
         }
-        hvHandleGoogleAuthReturn();
+        HV_AUTH_READY = hvHandleGoogleAuthReturn() || Promise.resolve();
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
-    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=22";document.body.appendChild(x);})();</script>
+    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=23";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=9";document.body.appendChild(y);})();</script>
     <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>
