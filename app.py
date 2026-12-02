@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import tempfile
+from urllib.parse import urlsplit, urlencode
 
 from dotenv import load_dotenv
 try:
@@ -1200,12 +1201,26 @@ def google_login():
     if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
         return redirect(url_for("home", google_error="invalid_role"))
     requested_role = requested_role or "patient"
+    redirect_uri = GOOGLE_REDIRECT_URI or url_for("google_callback", _external=True)
+    callback_parts = urlsplit(redirect_uri)
+    request_parts = urlsplit(request.host_url)
+    loopback_hosts = {"localhost", "127.0.0.1", "::1"}
+    if (
+        callback_parts.hostname in loopback_hosts
+        and request_parts.hostname in loopback_hosts
+        and (callback_parts.scheme, callback_parts.netloc.lower())
+        != (request_parts.scheme, request_parts.netloc.lower())
+    ):
+        # Keep the browser session on the same loopback origin as Google's
+        # callback. localhost and 127.0.0.1 have separate cookies.
+        canonical_start = callback_parts.scheme + "://" + callback_parts.netloc + url_for("google_login")
+        return redirect(canonical_start + "?" + urlencode({"role": requested_role}))
     # Starting Google sign-in is an account switch boundary. Clear any previous
     # authenticated account so a pending/failed Pharmacy login cannot fall back
     # to a stale Hospital session in the callback.
     session.clear()
     session["google_requested_role"] = requested_role
-    redirect_uri = GOOGLE_REDIRECT_URI or url_for("google_callback", _external=True)
+    app.logger.info("Starting Google OAuth from %s with callback host %s", request.host, callback_parts.netloc)
     return oauth.google.authorize_redirect(redirect_uri)
 
 @app.route("/auth/google/callback")
@@ -1214,8 +1229,18 @@ def google_callback():
         return redirect(url_for("home", google_error="not_configured"))
     try:
         token = oauth.google.authorize_access_token()
-    except OAuthError:
+    except OAuthError as exc:
+        error_code = str(getattr(exc, "error", "") or "unknown")
+        description = str(getattr(exc, "description", "") or "")
+        app.logger.warning(
+            "Google OAuth callback failed (%s; %s): %s",
+            type(exc).__name__, error_code, description[:240],
+        )
         session.pop("google_requested_role", None)
+        if error_code == "mismatching_state":
+            return redirect(url_for("home", google_error="oauth_session_mismatch"))
+        if error_code == "access_denied":
+            return redirect(url_for("home", google_error="authorization_cancelled"))
         return redirect(url_for("home", google_error="authorization_failed"))
 
     requested_role = session.pop("google_requested_role", None)

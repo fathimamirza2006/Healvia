@@ -8456,7 +8456,9 @@
             var message = document.getElementById("googleAuthMessage");
             var errors = {
                 not_configured: "Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your environment.",
-                authorization_failed: "Google sign-in was cancelled or could not be completed. Please try again.",
+                authorization_failed: "Google could not complete sign-in. Check the Healvia server log for the provider error, then verify the Google OAuth client and callback URL.",
+                authorization_cancelled: "Google sign-in was cancelled. Please try again.",
+                oauth_session_mismatch: "Google sign-in could not match this browser session. Start and finish sign-in using the same Healvia address, such as 127.0.0.1 throughout, and allow cookies.",
                 email_unverified: "Google could not verify this email address. Please use a verified Google account.",
                 account_unavailable: "This account is pending approval or unavailable. Please contact a Healvia administrator.",
                 account_pending: "Your account is waiting for Admin approval. You can sign in after approval.",
