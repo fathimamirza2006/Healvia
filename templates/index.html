@@ -2145,9 +2145,9 @@
                     </div>
                     <div>
                         <div class="dcard"><h3>Nearby Hospitals <span class="viewall" onclick="showPage('nearby')">View All →</span></h3>
-                            <div class="regrow"><div class="ric2" style="background:#e7f6ee">🏥</div><div><b>City Care Hospital</b><small style="display:block;color:var(--hv-muted)">2.4 km • General Hospital</small></div><button class="primary" style="padding:7px 14px" onclick="showPage('nearby')">Book</button></div>
-                            <div class="regrow"><div class="ric2" style="background:#e7f6ee">🏥</div><div><b>Sunrise Medical Center</b><small style="display:block;color:var(--hv-muted)">4.1 km • Multi-specialty</small></div><button class="primary" style="padding:7px 14px" onclick="showPage('nearby')">Book</button></div>
-                            <div class="regrow" style="border:0"><div class="ric2" style="background:#e7f6ee">🏥</div><div><b>Life Line Hospital</b><small style="display:block;color:var(--hv-muted)">5.6 km • General Hospital</small></div><button class="primary" style="padding:7px 14px" onclick="showPage('nearby')">Book</button></div>
+                            <p class="csub">Hospitals near your current location. Results can change as you move.</p>
+                            <button class="secondary" type="button" onclick="loadDashboardNearbyHospitals()">Find hospitals near me</button>
+                            <div id="dashboardNearbyHospitals" aria-live="polite"><p class="note">Choose “Find hospitals near me” to see current results.</p></div>
                         </div>
                         <div class="dcard"><h3>Recent Activity</h3>
                             <div class="actrow"><div class="aic" style="background:#e7f6ee">📅</div><div>Appointment with Dr. Sharma<small>12 Apr, 10:30 AM</small></div></div>
@@ -8549,7 +8549,7 @@
         hvHandleGoogleAuthReturn();
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
-    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=8";document.body.appendChild(x);})();</script>
+    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=9";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=6";document.body.appendChild(y);})();</script>
     <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>

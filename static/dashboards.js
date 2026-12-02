@@ -5,7 +5,7 @@
   var E = function (x) { return hvEsc(x); };
   var css = document.createElement("style");
   css.textContent = ".sec-mode>*:not(.sec-box){display:none!important}.sec-box:empty{display:none}.sec-box .bar{height:14px;border-radius:7px;background:#16a06b;margin:4px 0}.sec-box .bl{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}.sec-box details{border-bottom:1px solid #dce9e2;padding:10px 0}.sec-box summary{cursor:pointer;font-weight:700}.sec-box .kv{display:grid;grid-template-columns:140px 1fr;gap:6px;margin:6px 0}.mapfind{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.mapfind input{flex:1;min-width:200px}.sec-box .note{padding:10px 12px;border-radius:10px;background:#eef7f2;margin:8px 0;font-size:13px}";
-  css.textContent += ".pharmacy-box{flex-wrap:wrap}.pharmacy-box>input,.pharmacy-box>select{flex:1 1 170px;min-width:150px}.pharmacy-box>button{flex:0 0 auto}#hvToasts{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;flex-direction:column;gap:10px;max-width:340px}.hv-toast{background:#fff;border:1px solid #dce9e2;border-left:5px solid #16a06b;border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px #0003;font-size:13px;animation:hvin .3s}.hv-toast b{display:block;margin-bottom:3px}@keyframes hvin{from{transform:translateY(20px);opacity:0}}.hv-banner{background:#b42318;color:#fff;padding:10px 16px;text-align:center;font-weight:700;position:sticky;top:0;z-index:99999}";
+  css.textContent += ".pharmacy-box{flex-wrap:wrap}.pharmacy-box>input,.pharmacy-box>select{flex:1 1 170px;min-width:150px}.pharmacy-box>button{flex:0 0 auto}#hvToasts{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;flex-direction:column;gap:10px;max-width:340px}.hv-toast{background:#fff;border:1px solid #dce9e2;border-left:5px solid #16a06b;border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px #0003;font-size:13px;animation:hvin .3s}.hv-toast b{display:block;margin-bottom:3px}@keyframes hvin{from{transform:translateY(20px);opacity:0}}.hv-banner{background:#b42318;color:#fff;padding:10px 16px;text-align:center;font-weight:700;position:sticky;top:0;z-index:99999}.nearby-dashboard-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eef4f0}.nearby-dashboard-row:last-child{border:0}.nearby-dashboard-row>div:first-child{flex:1;min-width:0}.nearby-dashboard-row small{display:block;color:#667085;margin-top:4px}.nearby-dashboard-actions{display:flex;gap:7px;flex-wrap:wrap}.nearby-dashboard-actions a,.nearby-dashboard-actions button{font:inherit;font-size:12px;text-decoration:none;padding:7px 10px;border-radius:8px;cursor:pointer}.nearby-dashboard-actions a{color:#0b7a55;border:1px solid #dce9e2;background:#fff}.nearby-dashboard-actions button{color:#fff;border:1px solid #0b7a55;background:#0b7a55}";
   document.head.appendChild(css);
 
   var cur = { admin: "dash", patient: "dash", hospital: "dash" };
@@ -54,7 +54,23 @@
       support: supportSec
     },
     patient: {
-      book: async function () { var d = await hvApi("/api/doctors"), a = await hvApi("/api/appointments"); return card("📅 Book an appointment", '<div class="pharmacy-box"><select id="bkDoctor">' + d.doctors.map(function (x) { return '<option value="' + E(x.name) + "|" + E(x.hospital) + '">' + E(x.name) + " — " + E(x.specialty) + " (" + E(x.hospital) + ")</option>"; }).join("") + '</select><input id="bkDate" type="date"><input id="bkTime" placeholder="Time e.g. 10:30 AM"><input id="bkReason" placeholder="Reason"><button class="primary" onclick="dashBook()">Book</button></div><p id="bkResult" class="note" style="display:none"></p>') + card("📋 My appointments", apptRows(a.appointments) + empty(a.appointments, "You have no appointments yet.")); },
+      book: async function () {
+        var d = await hvApi("/api/doctors"), a = await hvApi("/api/appointments");
+        var requested = window.patientRequestedHospital || "";
+        var matches = requested ? d.doctors.filter(function (x) {
+          var hospital = (x.hospital || "").toLowerCase(), target = requested.toLowerCase();
+          return hospital && (hospital === target || hospital.indexOf(target) !== -1 || target.indexOf(hospital) !== -1);
+        }) : [];
+        var choices = requested ? matches : d.doctors;
+        var notice = requested
+          ? '<p class="note">Selected nearby hospital: <b>' + E(requested) + '</b>. Choose a doctor listed for this hospital.</p>' +
+            (matches.length ? "" : '<p class="note">No doctors are currently listed for this hospital in Healvia. <button type="button" class="text-button" onclick="showPatientView(\'book\')">Choose another listed hospital</button>.</p>')
+          : "";
+        var content = notice + '<div class="pharmacy-box"><select id="bkDoctor">' + choices.map(function (x) {
+          return '<option value="' + E(x.name) + "|" + E(x.hospital) + '">' + E(x.name) + " — " + E(x.specialty) + " (" + E(x.hospital) + ")</option>";
+        }).join("") + '</select><input id="bkDate" type="date"><input id="bkTime" placeholder="Time e.g. 10:30 AM"><input id="bkReason" placeholder="Reason"><button class="primary" onclick="dashBook()"' + (choices.length ? "" : " disabled") + '>Book</button></div><p id="bkResult" class="note" style="display:none"></p>';
+        return card("📅 Book an appointment", content) + card("📋 My appointments", apptRows(a.appointments) + empty(a.appointments, "You have no appointments yet."));
+      },
       records: async function () { var d = await hvApi("/api/records"); return card("My health records", "<p>Records entered by your hospital or care provider.</p>" + window.hvTable(["Hospital", "Title", "Type", "Date", "Notes"], d.records.map(function (r) { return [E(r.hospital_org || "Care provider"), E(r.title), E(r.record_type), E(r.date), E(r.notes)]; })) + empty(d.records, "No health records have been added yet.")); },
       messages: async function () { var d = await hvApi("/api/notifications"); return card("✉️ Messages & alerts", window.hvTable(["Title", "Message", "Date"], d.notifications.map(function (x) { return [E(x.title), E(x.message), E(x.date)]; })) + empty(d.notifications, "No messages.")); },
       profile: async function () { return profCard(); },
@@ -96,8 +112,9 @@
   window.loadAdminLive = function () { return render("admin"); };
   window.loadPatientLive = function () { return render("patient"); };
   window.loadHospitalLive = function () { return render("hospital"); };
-  window.showPatientView = function (view) {
+  window.showPatientView = function (view, hospitalName) {
     if (["book", "records", "messages"].indexOf(view) === -1) return;
+    window.patientRequestedHospital = hospitalName || "";
     cur.patient = view;
     var side = $(PAGE.patient + " .dside");
     if (side) side.querySelectorAll("a").forEach(function (a) {
@@ -106,6 +123,49 @@
     });
     render("patient");
     window.scrollTo(0, 0);
+  };
+  var dashboardNearbyHospitals = [];
+  window.bookNearbyHospital = function (index) {
+    var hospital = dashboardNearbyHospitals[index];
+    if (hospital) window.showPatientView("book", hospital.name);
+  };
+  window.loadDashboardNearbyHospitals = function () {
+    var output = document.getElementById("dashboardNearbyHospitals");
+    if (!output) return;
+    if (!navigator.geolocation) { output.innerHTML = '<p class="note">Location is not available in this browser. Open the nearby map to search by area.</p>'; return; }
+    output.innerHTML = '<p class="note">Finding hospitals near your location…</p>';
+    navigator.geolocation.getCurrentPosition(async function (position) {
+      try {
+        var lat = position.coords.latitude, lng = position.coords.longitude, elements = [];
+        for (var radius of [5000, 15000, 30000]) {
+          var response = await fetch("/api/nearby?lat=" + encodeURIComponent(lat) + "&lng=" + encodeURIComponent(lng) + "&radius=" + radius);
+          var data = await response.json().catch(function () { return {}; });
+          if (!response.ok || data.success === false) throw new Error(data.message || "Nearby hospitals could not be loaded.");
+          elements = (data.elements || []).filter(function (place) { return ((place.tags || {}).amenity || "").toLowerCase() === "hospital"; });
+          if (elements.length) break;
+        }
+        var radians = function (value) { return value * Math.PI / 180; };
+        dashboardNearbyHospitals = elements.map(function (place) {
+          var point = place.center || place, plat = Number(place.lat || point.lat), plng = Number(place.lon || point.lon);
+          if (!Number.isFinite(plat) || !Number.isFinite(plng)) return null;
+          var dlat = radians(plat - lat), dlng = radians(plng - lng), a = Math.sin(dlat / 2) ** 2 + Math.cos(radians(lat)) * Math.cos(radians(plat)) * Math.sin(dlng / 2) ** 2;
+          return { name: (place.tags || {}).name || "Hospital", lat: plat, lng: plng, distance: 12742 * Math.asin(Math.sqrt(a)) };
+        }).filter(Boolean).sort(function (a, b) { return a.distance - b.distance; }).slice(0, 4);
+        if (!dashboardNearbyHospitals.length) {
+          output.innerHTML = '<p class="note">No hospitals were found within 30 km. Use the nearby map to search another area or see clinics.</p>';
+          return;
+        }
+        output.innerHTML = dashboardNearbyHospitals.map(function (hospital, index) {
+          var directions = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(hospital.lat + "," + hospital.lng);
+          return '<div class="nearby-dashboard-row"><div><b>' + E(hospital.name) + '</b><small>' + hospital.distance.toFixed(1) + ' km away</small></div><div class="nearby-dashboard-actions"><a href="' + directions + '" target="_blank" rel="noopener noreferrer">Directions</a><button type="button" onclick="bookNearbyHospital(' + index + ')">Book appointment</button></div></div>';
+        }).join("") + '<p class="note">Directions open your map app. Booking is available when doctors for that hospital are listed in Healvia.</p>';
+      } catch (error) {
+        output.innerHTML = '<p class="note">' + E(error.message || "Nearby hospitals could not be loaded.") + ' Try again or search from the nearby map.</p>';
+      }
+    }, function (error) {
+      var message = error.code === 1 ? "Location permission was denied. Allow location access or search by area on the nearby map." : "Could not get your location. Try again or search by area on the nearby map.";
+      output.innerHTML = '<p class="note">' + message + '</p>';
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
   };
   function wire(role) {
     var page = $(PAGE[role]); if (!page) return;
