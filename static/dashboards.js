@@ -96,6 +96,17 @@
   window.loadAdminLive = function () { return render("admin"); };
   window.loadPatientLive = function () { return render("patient"); };
   window.loadHospitalLive = function () { return render("hospital"); };
+  window.showPatientView = function (view) {
+    if (["book", "records", "messages"].indexOf(view) === -1) return;
+    cur.patient = view;
+    var side = $(PAGE.patient + " .dside");
+    if (side) side.querySelectorAll("a").forEach(function (a) {
+      var label = a.textContent.replace(/[^a-zA-Z& ]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+      a.classList.toggle("on", KEYS.patient[label] === view);
+    });
+    render("patient");
+    window.scrollTo(0, 0);
+  };
   function wire(role) {
     var page = $(PAGE[role]); if (!page) return;
     var side = $(".dside", page); main[role] = side.nextElementSibling;

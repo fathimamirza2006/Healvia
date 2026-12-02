@@ -2104,12 +2104,12 @@
             <aside class="dside">
                 <div class="dlogo"><div class="leaf">🌿</div><div><b>HEALVIA</b><small>Better Health. Brighter Tomorrow.</small></div></div>
                 <a class="on">🏠 Dashboard</a>
-                <a onclick="showPage('symptoms')">📅 Book Appointment</a>
+                <a onclick="showPatientView('book')">📅 Book Appointment</a>
                 <a onclick="showPage('nearby')">🏥 Find Hospitals</a>
                 <a onclick="showPage('nearby')">💊 Find Pharmacies</a>
                 <a onclick="showPage('symptoms')">🩺 Check Symptoms</a>
-                <a onclick="showPage('medicine')">📋 Health Records</a>
-                <a onclick="showPage('sms')">✉️ Messages</a>
+                <a onclick="showPatientView('records')">📋 Health Records</a>
+                <a onclick="showPatientView('messages')">✉️ Messages</a>
                 <a onclick="showPage('patient')">👤 Profile</a>
                 <a onclick="showPage('patient')">⚙️ Settings</a>
                 <a onclick="showPage('login')" style="margin-top:auto">↩️ Logout</a>
@@ -2123,7 +2123,7 @@
                 <h1 class="dtitle">Good Morning, Fatima! 👋</h1>
                 <p class="dsub">Your health matters. Take care of yourself today.</p><div id="livePatient"></div><p class="dsub" style="display:none">Your health matters. Take care of yourself today. &nbsp;🌱 <i>A healthy you builds a happier tomorrow</i></p>
                 <div class="quick4">
-                    <div class="q4" onclick="showPage('symptoms')"><span>📅</span>Book Appointment<small>Consult with top doctors</small></div>
+                    <div class="q4" onclick="showPatientView('book')"><span>📅</span>Book Appointment<small>Consult with top doctors</small></div>
                     <div class="q4" onclick="showPage('nearby')"><span>🏥</span>Find Hospitals<small>Nearby hospitals &amp; clinics</small></div>
                     <div class="q4" onclick="showPage('nearby')"><span>💊</span>Find Pharmacies<small>Nearby pharmacies</small></div>
                     <div class="q4" onclick="showPage('symptoms')"><span>🩺</span>Check Symptoms<small>Know what might be wrong</small></div>
@@ -2131,14 +2131,14 @@
                 <div class="dgrid">
                     <div>
                         <div class="appt-banner">
-                            <div class="ab-copy"><h3>Book Your Next Appointment</h3><p>Quick, easy and hassle-free</p><button class="primary" onclick="showPage('symptoms')">Book Now</button></div>
+                            <div class="ab-copy"><h3>Book Your Next Appointment</h3><p>Quick, easy and hassle-free</p><button class="primary" onclick="showPatientView('book')">Book Now</button></div>
                             <div class="ab-art">👩‍⚕️</div>
                         </div>
                         <div class="dcard"><h3>Quick Access</h3>
                             <div class="qa-grid">
                                 <div class="qa mint" onclick="showPage('symptoms')"><span>🩺</span>Symptoms</div>
-                                <div class="qa mint" onclick="showPage('medicine')"><span>📋</span>Health Records</div>
-                                <div class="qa mint" onclick="showPage('sms')"><span>✉️</span>Messages</div>
+                                <div class="qa mint" onclick="showPatientView('records')"><span>📋</span>Health Records</div>
+                                <div class="qa mint" onclick="showPatientView('messages')"><span>✉️</span>Messages</div>
                                 <div class="qa mint" onclick="showPage('nearby')"><span>🚨</span>Emergency</div>
                             </div>
                         </div>
@@ -8549,7 +8549,7 @@
         hvHandleGoogleAuthReturn();
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
-    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=7";document.body.appendChild(x);})();</script>
+    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=8";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=6";document.body.appendChild(y);})();</script>
     <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>
