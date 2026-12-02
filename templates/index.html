@@ -2200,7 +2200,7 @@
                 <a class="on">🏠 Dashboard</a>
                 <a>👥 Users</a><a>👨‍⚕️ Doctors</a><a>🏥 Hospitals &amp; Clinics</a><a>🏪 Pharmacies</a>
                 <a onclick="showPage('medicine')">💊 Medicines</a>
-                <a>📅 Appointments</a><a>🎥 Consultations</a><a>📋 Health Records</a><a>🎁 Schemes &amp; Benefits</a>
+                <a>🎥 Consultations</a><a>📋 Health Records</a><a>🎁 Schemes &amp; Benefits</a>
                 <a>🔔 Notifications <span class="badge">3</span></a>
                 <a>📊 Reports &amp; Analytics</a><a>⚙️ Settings</a><a>🎧 Support</a>
                 <a onclick="showPage('login')">↩️ Logout</a>
@@ -2214,58 +2214,9 @@
                 </div>
                 <div style="display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px">
                     <div style="flex:1;min-width:220px"><h1 class="dtitle">Welcome back, Admin!</h1><p class="dsub">Here's what's happening on Healvia today.</p></div>
-                    <div class="pill grey" style="padding:9px 16px">📅 Nov 28, 2026 ▾</div>
+                    <div id="adminCurrentDate" class="pill grey" style="padding:9px 16px"></div>
                 </div>
-                <div class="dstats">
-                    <div class="dstat"><div class="dic" style="background:#e7f6ee">👥</div><div><small>Total Users</small><b>24,850</b><br><span class="up">↑ 12%</span></div><span class="spark" style="margin-left:auto">╱╲╱</span></div>
-                    <div class="dstat"><div class="dic" style="background:#e8f1fc">👨‍⚕️</div><div><small>Total Doctors</small><b>1,240</b><br><span class="up">↑ 8%</span></div><span class="spark" style="margin-left:auto;color:var(--hv-blue)">╱╲╱</span></div>
-                    <div class="dstat"><div class="dic" style="background:#e7f6ee">🏥</div><div><small>Total Hospitals</small><b>523</b><br><span class="up">↑ 10%</span></div><span class="spark" style="margin-left:auto">╱╲╱</span></div>
-                    <div class="dstat"><div class="dic" style="background:#fdf0e3">📅</div><div><small>Total Appointments</small><b>48,230</b><br><span class="up">↑ 15%</span></div><span class="spark" style="margin-left:auto;color:var(--hv-amber)">╱╲╱</span></div>
-                </div>
-                <div id="liveAdmin"></div><p style="font-size:12px;color:var(--hv-muted);margin:-6px 0 14px">Live from your Healvia database: <b style="color:var(--hv-dark)"><span id="statPharmacies">0</span> active pharmacies</b> • <b style="color:var(--hv-dark)"><span id="statMedicines">0</span> medicines</b> listed</p>
-                <div class="dgrid3">
-                    <div class="dcard"><h3>📅 Recent Appointments <span class="viewall">View All →</span></h3>
-                        <table class="dtable"><tr><th>#</th><th>Patient</th><th>Doctor</th><th>Date &amp; Time</th><th>Status</th><th>Action</th></tr>
-                        <tr><td>#AP1024</td><td>Ayesha Khan</td><td>Dr. Sana Rizvi</td><td>Nov 28, 2026<br>11:30 AM</td><td><span class="pill orange">Pending</span></td><td><span class="viewlink">View</span></td></tr>
-                        <tr><td>#AP1023</td><td>Rizwan Ahmed</td><td>Dr. Khan</td><td>Nov 28, 2026<br>10:00 AM</td><td><span class="pill green">Confirmed</span></td><td><span class="viewlink">View</span></td></tr>
-                        <tr><td>#AP1022</td><td>Sana Fatima</td><td>Dr. Ahmed Khan</td><td>Nov 27, 2026<br>04:30 PM</td><td><span class="pill green">Confirmed</span></td><td><span class="viewlink">View</span></td></tr>
-                        <tr><td>#AP1021</td><td>Mohammed Ali</td><td>Dr. Sana Rizvi</td><td>Nov 27, 2026<br>02:15 PM</td><td><span class="pill orange">Pending</span></td><td><span class="viewlink">View</span></td></tr>
-                        <tr><td>#AP1020</td><td>Fatima Noor</td><td>Dr. Khan</td><td>Nov 27, 2026<br>01:00 PM</td><td><span class="pill green">Confirmed</span></td><td><span class="viewlink">View</span></td></tr></table>
-                    </div>
-                    <div class="dcard"><h3>🌿 New Registrations (Last 7 Days) <span class="viewall">View All →</span></h3>
-                        <div class="regrow"><div class="ric2" style="background:#fdeaea">👤</div>New Users <b>+248</b> <span class="spark">╱╲╱</span></div>
-                        <div class="regrow"><div class="ric2" style="background:#e8f1fc">👨‍⚕️</div>New Doctors <b>+32</b> <span class="spark">╱╲╱</span></div>
-                        <div class="regrow"><div class="ric2" style="background:#e7f6ee">🏥</div>New Hospitals <b>+18</b> <span class="spark">╱╲╱</span></div>
-                        <div class="regrow" style="border:0"><div class="ric2" style="background:#f0edfb">🏪</div>New Pharmacies <b>+26</b> <span class="spark">╱╲╱</span></div>
-                        <h3 style="margin-top:16px">Recent Activity <span class="viewall">View All →</span></h3>
-                        <div class="actrow"><div class="aic" style="background:#e7f6ee">📅</div><div><b>New appointment booked</b><small>Ayesha Khan with Dr. Sana Rizvi (28 Nov, 11:30 AM)</small></div><time>2m ago</time></div>
-                        <div class="actrow"><div class="aic" style="background:#e8f1fc">👤</div><div><b>New user registered</b><small>Rizwan Ahmed</small></div><time>5m ago</time></div>
-                        <div class="actrow"><div class="aic" style="background:#f0edfb">🏪</div><div><b>New pharmacy added</b><small>MedPlus Pharmacy</small></div><time>12m ago</time></div>
-                        <div class="actrow" style="border:0"><div class="aic" style="background:#e7f6ee">🏥</div><div><b>New hospital registered</b><small>City Care Hospital</small></div><time>18m ago</time></div>
-                    </div>
-                    <div>
-                        <div class="dcard"><h3>System Overview</h3>
-                            <div class="donut"><div><div><b>88%</b><small>Platform Health</small></div></div></div>
-                            <div style="font-size:12.5px"><span style="color:var(--hv-bright)">●</span> Active Users <b style="float:right">88%</b><br><span style="color:#cbd5d0">●</span> Inactive Users <b style="float:right">12%</b></div>
-                        </div>
-                        <div class="dcard"><h3>⚡ Quick Actions</h3>
-                            <div class="qa-grid">
-                                <div class="qa mint"><span>📅</span>View Appointments</div>
-                                <div class="qa blue"><span>👨‍⚕️</span>Add Doctor</div>
-                                <div class="qa lav" onclick="showPage('pharmacy')"><span>🏪</span>Add Pharmacy</div>
-                                <div class="qa peach"><span>🏥</span>Add Hospital</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="dcard"><h3>👥 Latest User Registrations <span class="viewall">View All →</span></h3>
-                    <table class="dtable"><tr><th>Name</th><th>Email</th><th>Role</th><th>Registered On</th></tr>
-                    <tr><td>Ayesha Khan</td><td>[PII_EMAIL_1]</td><td><span class="pill green">Patient</span></td><td>Nov 28, 2026</td></tr>
-                    <tr><td>Rizwan Ahmed</td><td>[PII_EMAIL_2]</td><td><span class="pill green">Patient</span></td><td>Nov 28, 2026</td></tr>
-                    <tr><td>Sana Fatima</td><td>[PII_EMAIL_3]</td><td><span class="pill green">Patient</span></td><td>Nov 27, 2026</td></tr>
-                    <tr><td>Ali Raza</td><td>[PII_EMAIL_4]</td><td><span class="pill green">Patient</span></td><td>Nov 27, 2026</td></tr>
-                    <tr><td>Fatima Noor</td><td>[PII_EMAIL_5]</td><td><span class="pill green">Patient</span></td><td>Nov 26, 2026</td></tr></table>
-                </div>
+                <div id="liveAdmin"><div class="dcard"><p class="csub">Loading admin overview...</p></div></div>
             </div>
         </div>
     </div>
@@ -7614,7 +7565,6 @@
             document.querySelectorAll(".nav-links a").forEach(function (a) { a.classList.toggle("on", a.dataset.p === p); });
             window.scrollTo(0, 0);
             if (p === "nearby" && typeof healthcareMap !== "undefined" && healthcareMap) setTimeout(function () { healthcareMap.invalidateSize(); }, 150);
-            if (p === "admin") loadAdminStats();
             if (p === "symptoms") setStep(1);
         }
         function setStep(n) { [1, 2, 3].forEach(function (i) { document.getElementById("stp" + i).classList.toggle("on", i === n); }); }
@@ -8330,65 +8280,52 @@
         }
         /* ---------- ADMIN ---------- */
         async function loadAdminLive() {
-            var box = document.getElementById("liveAdmin"); if (!box) return;
+            var box = document.getElementById("liveAdmin");
+            if (!box) return;
+            box.innerHTML = '<div class="dcard"><p class="csub">Loading admin overview...</p></div>';
             try {
-                var ov = await hvApi("/api/overview"), us = await hvApi("/api/users"), ap = await hvApi("/api/appointments"),
-                    doc = await hvApi("/api/doctors"), hos = await hvApi("/api/hospitals"), nt = await hvApi("/api/notifications"),
-                    sc = await hvApi("/api/schemes"), adminAuth = await hvApi("/api/admin/authorizations"),
-                    facilityReports = await hvApi("/api/admin/facility-reports");
-                var cards = [["👥","Total Users",ov.users],["👨‍⚕️","Total Doctors",ov.doctors],["🏥","Total Hospitals",ov.hospitals],["📅","Total Appointments",ov.appointments],["🏪","Pharmacies",ov.pharmacies],["💊","Medicines",ov.medicines],["🛒","Orders",ov.orders],["₹","Total Sales","₹"+ov.sales]];
-                var pending = us.users.filter(function (u) { return u.status === "Pending"; });
-                var h = "";
-                var adminRows = [];
-                if (adminAuth.bootstrap_email) {
-                    adminRows.push([hvEsc(adminAuth.bootstrap_email), "Configured owner", "Cannot be removed here"]);
-                }
-                adminAuth.authorizations.forEach(function (a) {
-                    adminRows.push([hvEsc(a.email), "Authorized by Admin", '<span class="viewlink" style="color:var(--hv-red)" data-email="' + hvEsc(a.email) + '" onclick="hvRevokeAdminAuthorization(this.dataset.email)">Revoke</span>']);
-                });
-                var reportRows = facilityReports.pending.map(function (f) {
-                    return [hvEsc(f.name), hvEsc(f.osm_key), f.report_count, hvEsc((f.reported_at || "").slice(0, 10)),
-                        '<button class="secondary" data-key="' + hvEsc(f.osm_key) + '" onclick="hvReviewFacility(this.dataset.key,\'dismiss\')">Keep visible</button> ' +
-                        '<button class="primary" data-key="' + hvEsc(f.osm_key) + '" onclick="hvReviewFacility(this.dataset.key,\'hide\')">Confirm closed &amp; hide</button>'];
-                });
-                h += '<div class="dcard" style="border:2px solid var(--hv-amber);background:#fffaf0"><h3>🗺️ Closed-facility reports awaiting review (' + reportRows.length + ')</h3><p class="csub">Two different reports notify Admin. Facilities stay visible to everyone until you verify them. Dismiss incorrect reports or confirm closure to hide the facility from maps.</p>' +
-                    (reportRows.length ? hvTable(["Facility","OSM ID","Reports","Reported","Admin review"], reportRows) : '<p style="margin:0">No facility reports need review.</p>') + "</div>";
-                var hiddenRows = facilityReports.hidden.map(function (f) {
-                    return [hvEsc(f.name), hvEsc(f.osm_key), hvEsc((f.reviewed_at || "").slice(0, 10)),
-                        '<button class="secondary" data-key="' + hvEsc(f.osm_key) + '" onclick="hvReviewFacility(this.dataset.key,\'restore\')">Restore to maps</button>'];
-                });
-                if (hiddenRows.length) {
-                    h += '<div class="dcard"><h3>🚫 Facilities hidden by Admin</h3>' +
-                        hvTable(["Facility","OSM ID","Hidden on","Action"], hiddenRows) + "</div>";
-                }
-                h += '<div class="dcard"><h3>🛡️ Authorized Admins</h3><p class="csub">Only the configured owner and emails authorized here can use verified Google sign-in for Admin. New Admins must choose Admin and sign in with the exact authorized Google email.</p>' +
-                    '<div class="pharmacy-box" style="margin-bottom:12px"><input id="adminEmailToAuthorize" type="email" placeholder="Google account email to authorize"><button class="primary" onclick="hvAddAdminAuthorization()">+ Authorize Admin</button></div>' +
-                    hvTable(["Email","Access","Action"], adminRows) + "</div>";
-                if (pending.length) {
-                    h += '<div class="dcard" style="border:2px solid var(--hv-amber);background:#fffaf0"><h3>⏳ Pending Approvals (' + pending.length + ') — verify if they are real</h3><p class="csub">These Pharmacy / Hospital accounts registered and are waiting. They cannot login until you approve them. Approved pharmacies/hospitals are added to Healvia automatically.</p>' +
-                        hvTable(["Name","Email","Phone","Type","Organisation","Registered","Action"],
-                            pending.map(function (u) { return [hvEsc(u.name), hvEsc(u.email), hvEsc(u.phone||""), hvPill(u.role), hvEsc(u.org_name||""), hvEsc((u.created_at||"").slice(0,10)), '<span class="viewlink" onclick="hvApproveUser(' + u.id + ')">✅ Approve</span> · <span class="viewlink" style="color:var(--hv-red)" onclick="hvRejectUser(' + u.id + ')">❌ Reject</span>']; })) + "</div>";
-                } else {
-                    h += '<div class="dcard" style="background:#f2fbf6"><h3>⏳ Pending Approvals (0)</h3><p class="csub" style="margin:0">No Pharmacy / Hospital registrations are waiting. New patient registrations appear automatically in Users Management below.</p></div>';
-                }
-                h += '<div class="dstats" style="grid-template-columns:repeat(4,1fr)">' + cards.map(function (c) { return '<div class="dstat"><div class="dic" style="background:#e7f6ee">' + c[0] + '</div><div><small>' + c[1] + '</small><b>' + c[2] + '</b></div></div>'; }).join("") + "</div>";
-                h += '<div class="dcard"><h3>👥 Users Management (live)</h3>' + hvTable(["ID","Name","Email","Phone","Role","Status",""],
-                    us.users.map(function (u) { return [u.id, hvEsc(u.name), hvEsc(u.email), hvEsc(u.phone||""), hvPill(u.role), hvPill(u.status), '<span class="viewlink" onclick="hvDeleteUser(' + u.id + ')">🗑 Delete</span>']; })) +
-                    '<div class="pharmacy-box" style="margin-top:12px"><input id="auName" placeholder="Name"><input id="auEmail" placeholder="Email"><input id="auPhone" placeholder="Phone"><select id="auRole"><option>patient</option><option>doctor</option><option>pharmacy</option><option>hospital</option></select><button class="primary" onclick="hvAddUser()">+ Add User</button></div></div>';
-                h += '<div class="dgrid"><div class="dcard"><h3>📅 Appointments (live)</h3>' + hvTable(["Patient","Doctor","Date","Status",""],
-                    ap.appointments.map(function (a) { return [hvEsc(a.patient_name), hvEsc(a.doctor_name), hvEsc(a.date) + " " + hvEsc(a.time||""), hvPill(a.status)]; })) + "</div>";
-                h += '<div class="dcard"><h3>👨‍⚕️ Doctors (live)</h3>' + hvTable(["Name","Specialty","Hospital"], doc.doctors.map(function (d) { return [hvEsc(d.name), hvEsc(d.specialty), hvEsc(d.hospital)]; })) +
-                    '<div class="pharmacy-box" style="margin-top:10px"><input id="adName" placeholder="Dr. Name"><input id="adSpec" placeholder="Specialty"><input id="adHosp" placeholder="Hospital"><button class="primary" onclick="hvAddDoctor()">+ Add Doctor</button></div></div></div>';
-                h += '<div class="dgrid"><div class="dcard"><h3>🏥 Hospitals &amp; Clinics (live)</h3>' + hvTable(["Name","Location","Type","Status"], hos.hospitals.map(function (x) { return [hvEsc(x.name), hvEsc(x.location), hvEsc(x.type), hvPill(x.status)]; })) +
-                    '<div class="pharmacy-box" style="margin-top:10px"><input id="ahName" placeholder="Hospital name"><input id="ahLoc" placeholder="Location"><input id="ahType" placeholder="Type"><button class="primary" onclick="hvAddHospital()">+ Add Hospital</button></div></div>';
-                h += '<div class="dcard"><h3>🎁 Schemes &amp; Benefits</h3>' + hvTable(["Scheme","Description","Eligibility"], sc.schemes.map(function (x) { return [hvEsc(x.name), hvEsc(x.description), hvEsc(x.eligibility)]; })) +
-                    '<h3 style="margin-top:16px">🔔 Notifications</h3>' + hvTable(["Title","Type","Date","Status"], nt.notifications.map(function (x) { return [hvEsc(x.title), hvPill(x.type), hvEsc(x.date), hvPill(x.status)]; })) +
-                    '<div class="pharmacy-box" style="margin-top:10px"><input id="anTitle" placeholder="Notification title"><input id="anMsg" placeholder="Message"><button class="primary" onclick="hvAddNotification()">+ Send</button></div></div></div>';
+                var data = await Promise.all([hvApi("/api/users"), hvApi("/api/doctors"), hvApi("/api/schemes")]);
+                var users = data[0].users || [], doctors = data[1].doctors || [], schemes = data[2].schemes || [];
+                var accounts = users.filter(function (u) { return u.role !== "admin"; });
+                var cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+                var isRecent = function (item) { var time = Date.parse(item.created_at || ""); return Number.isFinite(time) && time >= cutoff; };
+                var activeUsers = accounts.filter(function (u) { return u.status === "Active"; }).length;
+                var pendingUsers = accounts.filter(function (u) { return u.status === "Pending"; });
+                var inactiveUsers = accounts.filter(function (u) { return u.status !== "Active" && u.status !== "Pending"; }).length;
+                var activeFacilities = function (role) {
+                    var found = {};
+                    accounts.filter(function (u) { return u.role === role && u.status === "Active"; }).forEach(function (u) {
+                        var key = role === "pharmacy" && u.ref_id ? "id:" + u.ref_id : "name:" + String(u.org_name || u.name || "").trim().toLowerCase();
+                        if (key !== "name:") found[key] = true;
+                    });
+                    return Object.keys(found).length;
+                };
+                var recentPatients = accounts.filter(function (u) { return u.role === "patient" && isRecent(u); }).length;
+                var recentDoctors = doctors.filter(isRecent).length;
+                var recentHospitals = accounts.filter(function (u) { return u.role === "hospital" && isRecent(u); }).length;
+                var recentPharmacies = accounts.filter(function (u) { return u.role === "pharmacy" && isRecent(u); }).length;
+                var latest = accounts.slice().sort(function (a, b) { return (Date.parse(b.created_at || "") || 0) - (Date.parse(a.created_at || "") || 0); }).slice(0, 6);
+                var latestRows = latest.map(function (u) { return [hvEsc(u.name), hvEsc(u.email), hvPill(u.role), hvPill(u.status), hvEsc((u.created_at || "").slice(0, 10))]; });
+                var schemeRows = schemes.slice(0, 4).map(function (x) { return [hvEsc(x.name), hvEsc(x.description), hvEsc(x.eligibility)]; });
+                var icon = function (value) { return '<div class="dic" style="background:#e7f6ee">' + value + '</div>'; };
+                var stat = function (symbol, label, value) { return '<div class="dstat">' + icon(symbol) + '<div><small>' + label + '</small><b>' + value + '</b></div></div>'; };
+                var action = function (symbol, label, section, color) { return '<div class="qa ' + color + '" role="button" tabindex="0" onclick="hvAdminSection(\'' + section + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();hvAdminSection(\'' + section + '\')}"><span>' + symbol + '</span>' + label + '</div>'; };
+                var h = '<div class="dstats">' + stat("&#128101;", "User accounts", accounts.length) + stat("&#127973;", "Active hospital accounts", activeFacilities("hospital")) + stat("&#127978;", "Active pharmacy accounts", activeFacilities("pharmacy")) + stat("&#128203;", "Pending registrations", pendingUsers.length) + '</div>';
+                h += '<div class="dgrid3">';
+                h += '<div class="dcard"><h3>New registrations (last 7 days)</h3><p class="csub">Recent account and provider registrations from the Healvia database.</p><div class="actrow"><span>Patient accounts</span><b style="margin-left:auto">' + recentPatients + '</b></div><div class="actrow"><span>Doctor profiles</span><b style="margin-left:auto">' + recentDoctors + '</b></div><div class="actrow"><span>Hospital registrations</span><b style="margin-left:auto">' + recentHospitals + '</b></div><div class="actrow" style="border:0"><span>Pharmacy registrations</span><b style="margin-left:auto">' + recentPharmacies + '</b></div></div>';
+                h += '<div class="dcard"><h3>Account status</h3><p class="csub">Counts use the saved account status. They do not indicate who is online right now.</p><div class="actrow"><span>Active accounts</span><b style="margin-left:auto">' + activeUsers + '</b></div><div class="actrow"><span>Waiting for approval</span><b style="margin-left:auto">' + pendingUsers.length + '</b></div><div class="actrow" style="border:0"><span>Rejected or suspended</span><b style="margin-left:auto">' + inactiveUsers + '</b></div></div>';
+                h += '<div class="dcard"><h3>Schemes &amp; Benefits</h3><p class="csub">Published programs available to Healvia users.</p>' + (schemeRows.length ? window.hvTable(["Scheme", "Description", "Eligibility"], schemeRows) : '<p class="csub">No schemes have been published yet.</p>') + '<button class="secondary" type="button" style="margin-top:10px" onclick="hvAdminSection(\'schemes\')">Manage schemes</button></div></div>';
+                h += '<div class="dcard"><h3>Quick actions</h3><div class="qa-grid">' + action("&#128221;", "Review registrations", "users", "mint") + action("&#127978;", "Manage pharmacies", "pharmacies", "lav") + action("&#127973;", "Hospitals &amp; appointments", "hospitals", "blue") + action("&#127873;", "Manage schemes", "schemes", "peach") + '</div></div>';
+                h += '<div class="dcard"><h3>Latest user registrations <button class="viewall" type="button" onclick="hvAdminSection(\'users\')">View all</button></h3>' + window.hvTable(["Name", "Email", "Role", "Status", "Registered"], latestRows) + (latestRows.length ? "" : '<p class="csub">No user registrations yet.</p>') + '</div>';
                 box.innerHTML = h;
-            } catch (e) { box.innerHTML = '<div class="dcard">Please login as Admin to see live data. (' + hvEsc(e.message) + ')</div>'; }
+                var date = document.getElementById("adminCurrentDate");
+                if (date) date.textContent = new Date().toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+            } catch (error) {
+                box.innerHTML = '<div class="dcard"><p class="note" role="status">Could not load the admin overview: ' + hvEsc(error.message || "Please try again.") + '</p><button class="secondary" type="button" onclick="loadAdminLive()">Retry</button></div>';
+            }
         }
-        async function hvApproveUser(id) { try { var d = await hvApi("/api/users/" + id + "/approve", { method: "PATCH" }); alert("✅ " + d.message); loadAdminLive(); } catch (e) { alert(e.message); } }
-        async function hvRejectUser(id) { if (confirm("Reject this registration? They will not be able to login.")) { try { var d = await hvApi("/api/users/" + id + "/reject", { method: "PATCH" }); alert(d.message); loadAdminLive(); } catch (e) { alert(e.message); } } }
+        async function hvApproveUser(id) { try { var d = await hvApi("/api/users/" + id + "/approve", { method: "PATCH" }); alert(d.message); if (window.hvReloadAdminSection) window.hvReloadAdminSection(); else loadAdminLive(); } catch (e) { alert(e.message); } }
+        async function hvRejectUser(id) { if (confirm("Reject this registration? They will not be able to login.")) { try { var d = await hvApi("/api/users/" + id + "/reject", { method: "PATCH" }); alert(d.message); if (window.hvReloadAdminSection) window.hvReloadAdminSection(); else loadAdminLive(); } catch (e) { alert(e.message); } } }
         async function hvReviewFacility(key, action) {
             var prompts = {
                 hide: "Confirm this facility is permanently closed and hide it from maps for everyone?",
@@ -8402,13 +8339,13 @@
                     body: JSON.stringify({ key: key, action: action })
                 });
                 alert(d.message);
-                loadAdminLive();
+                if (window.hvReloadAdminSection) window.hvReloadAdminSection(); else loadAdminLive();
             } catch (e) { alert(e.message); }
         }
-        async function hvAddAdminAuthorization() { try { var email = document.getElementById("adminEmailToAuthorize").value; var d = await hvApi("/api/admin/authorizations", { method: "POST", body: JSON.stringify({ email: email }) }); alert(d.message); loadAdminLive(); } catch (e) { alert(e.message); } }
-        async function hvRevokeAdminAuthorization(email) { if (confirm("Revoke Admin access for this email?")) { try { var d = await hvApi("/api/admin/authorizations/" + encodeURIComponent(email), { method: "DELETE" }); alert(d.message); loadAdminLive(); } catch (e) { alert(e.message); } } }
+        async function hvAddAdminAuthorization() { try { var email = document.getElementById("adminEmailToAuthorize").value; var d = await hvApi("/api/admin/authorizations", { method: "POST", body: JSON.stringify({ email: email }) }); alert(d.message); if (window.hvReloadAdminSection) window.hvReloadAdminSection(); else loadAdminLive(); } catch (e) { alert(e.message); } }
+        async function hvRevokeAdminAuthorization(email) { if (confirm("Revoke Admin access for this email?")) { try { var d = await hvApi("/api/admin/authorizations/" + encodeURIComponent(email), { method: "DELETE" }); alert(d.message); if (window.hvReloadAdminSection) window.hvReloadAdminSection(); else loadAdminLive(); } catch (e) { alert(e.message); } } }
         async function hvAddUser() { try { await hvApi("/api/users", { method: "POST", body: JSON.stringify({ name: auName.value, email: auEmail.value, phone: auPhone.value, role: auRole.value }) }); loadAdminLive(); } catch (e) { alert(e.message); } }
-        async function hvDeleteUser(id) { if (confirm("Delete this user?")) { await hvApi("/api/users/" + id, { method: "DELETE" }); loadAdminLive(); } }
+        async function hvDeleteUser(id) { if (confirm("Delete this user?")) { await hvApi("/api/users/" + id, { method: "DELETE" }); if (window.hvReloadAdminSection) window.hvReloadAdminSection(); else loadAdminLive(); } }
         async function hvAddDoctor() { await hvApi("/api/doctors", { method: "POST", body: JSON.stringify({ name: adName.value, specialty: adSpec.value, hospital: adHosp.value }) }); loadAdminLive(); }
         async function hvAddHospital() { await hvApi("/api/hospitals", { method: "POST", body: JSON.stringify({ name: ahName.value, location: ahLoc.value, type: ahType.value }) }); loadAdminLive(); }
         async function hvAddNotification() { await hvApi("/api/notifications", { method: "POST", body: JSON.stringify({ title: anTitle.value, message: anMsg.value, type: "Info" }) }); loadAdminLive(); }
@@ -8554,7 +8491,7 @@
         hvHandleGoogleAuthReturn();
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
-    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=21";document.body.appendChild(x);})();</script>
+    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=22";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=9";document.body.appendChild(y);})();</script>
     <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>
