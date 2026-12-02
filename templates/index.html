@@ -1960,7 +1960,7 @@
                         <div class="dstat"><div class="dic" style="background:#fdf0e3">⚠️</div><div><small>Out of Stock</small><b id="sumOutOfStock">0</b></div></div>
                         <div class="dstat"><div class="dic" style="background:#e7f6ee">₹</div><div><small>Total Sales</small><b id="sumSales">₹0</b></div></div>
                     </div>
-                    <div class="pharmacy-box" style="margin-bottom:16px"><p class="note" id="dashboardPharmacyIdentity">Inventory and orders are linked to this pharmacy account.</p><button class="primary" type="button" onclick="loadPharmacyDashboard()">Refresh Dashboard</button></div>
+                    <div class="pharmacy-box" style="margin-bottom:16px"><p class="note" id="dashboardPharmacyIdentity">Inventory and orders are linked to this pharmacy account.</p><button id="refreshPharmacyDashboard" class="primary" type="button" onclick="loadPharmacyDashboard()">Refresh Dashboard</button><span id="pharmacyDashboardRefreshStatus" class="csub" role="status" aria-live="polite"></span></div>
                     <div class="dgrid">
                         <div class="dcard"><h3>🛒 Recent Orders <button type="button" class="viewall" onclick="showPharmacyView('orders')">View All →</button></h3>
                             <div id="pharmacyRecentOrders"><p class="csub">Loading orders…</p></div>
@@ -7472,7 +7472,69 @@
         }
 
         async function loadPharmacyDashboard() {
-            await loadPharmacyLive();
+            var button = document.getElementById("refreshPharmacyDashboard");
+            var status = document.getElementById("pharmacyDashboardRefreshStatus");
+            if (button) { button.disabled = true; button.textContent = "Refreshing…"; }
+            if (status) { status.textContent = "Loading the latest pharmacy data…"; status.style.color = ""; }
+            try {
+                var profileData = await hvApi("/api/pharmacy/profile");
+                if (!profileData.success || !profileData.user || profileData.user.role !== "pharmacy") {
+                    throw new Error(profileData.message || "Sign in to the pharmacy account to refresh its dashboard.");
+                }
+                var pharmacy = profileData.pharmacy, account = profileData.user;
+                account.ref_id = Number(pharmacy.id);
+                account.org_name = pharmacy.name || account.org_name;
+                account.pharmacy_code = pharmacy.pharmacy_code || formatPharmacyId(pharmacy.id);
+                HV_USER = account;
+                try { localStorage.setItem("healviaUser", JSON.stringify(account)); } catch (storageError) { }
+                savePharmacyId(pharmacy.id);
+
+                var result = await Promise.all([
+                    hvApi("/api/pharmacy/" + encodeURIComponent(pharmacy.id) + "/inventory"),
+                    hvApi("/api/orders")
+                ]);
+                if (!result[0].success || !result[1].success) throw new Error("The latest inventory or order data could not be loaded.");
+                pharmacyInventoryData = result[0].inventory || [];
+                var items = pharmacyInventoryData;
+                var stocked = items.filter(function (item) { return item.available && Number(item.quantity) > 0; }).length;
+                var total = document.getElementById("sumTotal"), inStock = document.getElementById("sumInStock"), outStock = document.getElementById("sumOutOfStock");
+                if (total) total.textContent = String(items.length);
+                if (inStock) inStock.textContent = String(stocked);
+                if (outStock) outStock.textContent = String(items.length - stocked);
+
+                var code = account.pharmacy_code;
+                var name = pharmacy.name || account.org_name || account.name || "Pharmacy";
+                var owner = account.name || pharmacy.owner_name || name;
+                var page = document.getElementById("sp-pharmacy");
+                if (page) {
+                    var sidebarName = page.querySelector("#pharmacySidebarName"), sidebarAvatar = page.querySelector(".pharmacy-sidebar-avatar");
+                    var avatar = page.querySelector(".davatar .av"), identity = avatar && avatar.nextElementSibling;
+                    if (sidebarName) sidebarName.textContent = name;
+                    if (sidebarAvatar) sidebarAvatar.textContent = name.trim().charAt(0).toUpperCase();
+                    if (avatar) avatar.textContent = owner.trim().charAt(0).toUpperCase();
+                    if (identity) { if (identity.firstChild) identity.firstChild.nodeValue = owner; else identity.insertBefore(document.createTextNode(owner), identity.firstChild); if (identity.querySelector("small")) identity.querySelector("small").textContent = "Pharmacy account"; }
+                    var title = page.querySelector("#pv-dashboard .dtitle");
+                    if (title) title.textContent = "Welcome back, " + owner + "!";
+                }
+                var identityNote = document.getElementById("dashboardPharmacyIdentity");
+                if (identityNote) identityNote.innerHTML = 'Pharmacy ID: <b>' + escapeHtml(code) + '</b> | Your dashboard is linked to this account.';
+                var inventoryNote = document.getElementById("inventoryPharmacyIdentity");
+                if (inventoryNote) inventoryNote.innerHTML = 'Managing inventory for <b>' + escapeHtml(code) + '</b>.';
+                var codeField = document.getElementById("pharmacyCode");
+                if (codeField) codeField.textContent = code;
+
+                renderInventoryTable();
+                renderPharmacyDashboardStockAlerts();
+                renderPharmacyStockTab();
+                renderPharmacyOrders(result[1].orders || []);
+                renderPharmacySales(result[1].orders || []);
+                if (status) status.textContent = "Updated at " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".";
+            } catch (error) {
+                console.error("Pharmacy dashboard refresh failed:", error);
+                if (status) { status.textContent = error.message || "Could not refresh the dashboard. Try again."; status.style.color = "#b42318"; }
+            } finally {
+                if (button) { button.disabled = false; button.textContent = "Refresh Dashboard"; }
+            }
         }
 
         function recenterOnUser() {
