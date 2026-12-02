@@ -65,6 +65,7 @@
     var list = card(adm ? "🎫 Support tickets" : "🎫 My tickets", window.hvTable(adm ? ["From", "Subject", "Message", "Status", ""] : ["Subject", "Message", "Status", "Date"], t.map(function (x) { return adm ? [E(x.name) + " (" + E(x.role) + ")", E(x.subject), E(x.message), hvPill(x.status), x.status !== "Resolved" ? '<span class="viewlink" onclick="dashResolve(' + x.id + ')">✔ Resolve</span>' : ""] : [E(x.subject), E(x.message), hvPill(x.status), E((x.created_at || "").slice(0, 10))]; })) + empty(t, "No tickets yet."));
     return assistant + contact + list + support;
   };
+  window.hvSupportContent = supportSec;
   var SEC = {
     admin: {
       users: async function () { var d = await hvApi("/api/users"); return card("👥 Users", window.hvTable(["ID", "Name", "Email", "Phone", "Role", "Status", ""], d.users.map(function (u) { return [u.id, E(u.name), E(u.email), E(u.phone || ""), hvPill(u.role), hvPill(u.status), (u.status === "Pending" ? '<span class="viewlink" onclick="hvApproveUser(' + u.id + ')">✅ Approve</span> · <span class="viewlink" onclick="hvRejectUser(' + u.id + ')">Reject</span> · ' : "") + (u.role !== "admin" ? '<span class="viewlink" onclick="hvDeleteUser(' + u.id + ')">🗑</span>' : "")]; })) + form(inp("auName", "Name") + inp("auEmail", "Email") + inp("auPhone", "Phone") + '<select id="auRole"><option>patient</option><option>doctor</option><option>hospital</option><option>pharmacy</option></select>', "+ Add user", "hvAddUser()")); },
@@ -366,7 +367,7 @@
       dashFlash("hsHospitalProfileResult", "Hospital profile and contact email saved.", 1);
     } catch (error) { dashFlash("hsHospitalProfileResult", error.message || "Hospital profile could not be saved."); }
   };
-  window.dashSendSupport = async function () { try { var d = await hvApi("/api/support", { method: "POST", body: JSON.stringify({ subject: spSubject.value, message: spMsg.value }) }); await render(HV_USER.role); dashFlash("spOut", d.message, 1); } catch (e) { dashFlash("spOut", e.message); } };
+  window.dashSendSupport = async function () { try { var d = await hvApi("/api/support", { method: "POST", body: JSON.stringify({ subject: spSubject.value, message: spMsg.value }) }); if (HV_USER.role === "pharmacy" && window.loadPharmacySupportState) await window.loadPharmacySupportState(); else await render(HV_USER.role); dashFlash("spOut", d.message, 1); } catch (e) { dashFlash("spOut", e.message); } };
   window.dashAskSupport = async function () {
     var question = document.getElementById("spAiQuestion"), language = document.getElementById("spAiLanguage");
     var consent = document.getElementById("spAiConsent"), output = document.getElementById("spAiOut");
@@ -398,7 +399,11 @@
         }
       }
       var un = L.filter(function (n) { return n.status !== "Read"; }).length;
-      document.querySelectorAll(".dbell i").forEach(function (i) { i.textContent = un; i.style.display = un ? "" : "none"; });
+      document.querySelectorAll(".dbell").forEach(function (bell) {
+        var badge = bell.querySelector("i");
+        if (!badge) { badge = document.createElement("i"); bell.appendChild(badge); }
+        badge.textContent = un; badge.style.display = un ? "" : "none";
+      });
       document.querySelectorAll("[data-nb]").forEach(function (a) { var b = a.querySelector(".nbadge"); if (!b) { b = document.createElement("span"); b.className = "nbadge"; b.style.cssText = "float:right;background:#e5484d;color:#fff;border-radius:10px;padding:0 7px;font-size:11px"; a.appendChild(b); } b.textContent = un; b.style.display = un ? "" : "none"; });
     } catch (e) { /* offline */ }
   };

@@ -386,8 +386,10 @@ def search_medicine():
 @app.route("/api/pharmacy/register", methods=["POST"])
 def register_pharmacy():
     u = current_user()
-    if not u or u["role"] not in ("pharmacy", "admin"):
-        return jsonify({"success": False, "message": "Please log in as a pharmacy account."}), 401
+    if not u:
+        return jsonify({"success": False, "message": "Please login first."}), 401
+    if u["role"] != "pharmacy":
+        return jsonify({"success": False, "message": "Only pharmacy accounts can update this profile."}), 403
 
     data = request.get_json(silent=True) or {}
 
@@ -400,12 +402,14 @@ def register_pharmacy():
 
     address = (data.get("address") or "").strip()
 
+    email = (data.get("email") or u.get("email") or "").strip().lower()
+
     latitude = data.get("latitude")
 
     longitude = data.get("longitude")
 
 
-    if not name:
+    if not name or len(name) > 160:
 
         return jsonify({
 
@@ -415,10 +419,23 @@ def register_pharmacy():
 
         }), 400
 
+    if len(owner_name) > 160 or len(phone) > 40 or len(address) > 500:
+        return jsonify({"success": False, "message": "One or more profile fields are too long."}), 400
+    if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        return jsonify({"success": False, "message": "Enter a valid email address."}), 400
+
 
     conn = get_db()
 
     cursor = conn.cursor()
+
+    duplicate_email = cursor.execute(
+        "SELECT id FROM users WHERE lower(email)=? AND role='pharmacy' AND id<>?",
+        (email, u["id"]),
+    ).fetchone()
+    if duplicate_email:
+        conn.close()
+        return jsonify({"success": False, "message": "That email is already used by another pharmacy account."}), 409
 
 
     created_at = datetime.now().isoformat(timespec="seconds")
@@ -431,15 +448,16 @@ def register_pharmacy():
             "UPDATE pharmacies SET name=?,owner_name=?,phone=?,address=?,latitude=?,longitude=? WHERE id=?",
             (name, owner_name, phone, address, latitude, longitude, pharmacy_id),
         )
-        cursor.execute("UPDATE users SET org_name=? WHERE id=?", (name, u["id"]))
+        cursor.execute("UPDATE users SET org_name=?,name=?,phone=?,email=? WHERE id=?",
+                       (name, owner_name or u["name"], phone, email, u["id"]))
     else:
         cursor.execute(
             "INSERT INTO pharmacies(name,owner_name,phone,address,latitude,longitude,created_at) VALUES(?,?,?,?,?,?,?)",
             (name, owner_name, phone, address, latitude, longitude, created_at),
         )
         pharmacy_id = cursor.lastrowid
-        if u["role"] == "pharmacy":
-            cursor.execute("UPDATE users SET ref_id=?,org_name=? WHERE id=?", (pharmacy_id, name, u["id"]))
+        cursor.execute("UPDATE users SET ref_id=?,org_name=?,name=?,phone=?,email=? WHERE id=?",
+                       (pharmacy_id, name, owner_name or u["name"], phone, email, u["id"]))
 
     conn.commit()
 
@@ -1182,9 +1200,11 @@ def google_login():
     if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
         return redirect(url_for("home", google_error="invalid_role"))
     requested_role = requested_role or "patient"
-    session.pop("google_requested_role", None)
-    if requested_role:
-        session["google_requested_role"] = requested_role
+    # Starting Google sign-in is an account switch boundary. Clear any previous
+    # authenticated account so a pending/failed Pharmacy login cannot fall back
+    # to a stale Hospital session in the callback.
+    session.clear()
+    session["google_requested_role"] = requested_role
     redirect_uri = GOOGLE_REDIRECT_URI or url_for("google_callback", _external=True)
     return oauth.google.authorize_redirect(redirect_uri)
 
@@ -1199,9 +1219,8 @@ def google_callback():
         return redirect(url_for("home", google_error="authorization_failed"))
 
     requested_role = session.pop("google_requested_role", None)
-    if requested_role and requested_role not in ("patient", "pharmacy", "hospital", "admin"):
+    if requested_role not in ("patient", "pharmacy", "hospital", "admin"):
         return redirect(url_for("home", google_error="invalid_role"))
-    requested_role = requested_role or "patient"
     userinfo = token.get("userinfo")
     email = (userinfo.get("email") or "").strip().lower() if userinfo else ""
     if not email or userinfo.get("email_verified") is not True:
@@ -1209,6 +1228,7 @@ def google_callback():
 
     name = (userinfo.get("name") or "").strip() or email.split("@", 1)[0]
     conn = get_db()
+    created_pharmacy_account = False
     try:
         is_authorized_admin = is_google_admin_authorized(email, conn)
         if requested_role == "admin" and not is_authorized_admin:
@@ -1240,6 +1260,7 @@ def google_callback():
             org_name = name if role == "pharmacy" else None
             pharmacy_id = None
             if role == "pharmacy":
+                created_pharmacy_account = True
                 pharmacy_id = conn.execute(
                     "INSERT INTO pharmacies(name,owner_name,phone,address,created_at) VALUES(?,?,?,?,?)",
                     (name, name, "", "", datetime.now().isoformat(timespec="seconds")),
@@ -1258,6 +1279,14 @@ def google_callback():
 
     if not user:
         return redirect(url_for("home", google_error="account_unavailable"))
+    if created_pharmacy_account:
+        notify(
+            "Pharmacy account created",
+            "Your pharmacy account has been created. You can manage your pharmacy profile and inventory here.",
+            "Account",
+            user_id=user["id"],
+            role="pharmacy",
+        )
     if user.get("status") in ("Pending", "Rejected", "Suspended"):
         error = "account_pending" if user.get("status") == "Pending" else "account_unavailable"
         return redirect(url_for("home", google_error=error))
@@ -1295,6 +1324,14 @@ def api_register():
     except Exception:
         conn.close(); return jsonify({"success": False, "message": "A " + role.title() + " account already exists for this email. Please login."}), 409
     row = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone(); conn.close()
+    if role == "pharmacy":
+        notify(
+            "Pharmacy account created",
+            "Your pharmacy account has been created. You can manage your pharmacy profile and inventory here.",
+            "Account",
+            user_id=uid,
+            role="pharmacy",
+        )
     if status == "Pending":
         response = {"success": True, "pending": True,
             "message": "Registration received! Your " + role + " account is waiting for Admin approval. You can login after the Admin approves it."}
@@ -2330,6 +2367,20 @@ def init_extra():
             "WHERE title=? AND message=? AND target_user_id IS NULL",
             (demo_patient_id, title, message),
         )
+    for account in conn.execute("SELECT id,ref_id FROM users WHERE role='pharmacy'").fetchall():
+        has_account_notice = conn.execute(
+            "SELECT 1 FROM notifications WHERE target_user_id=? AND title='Pharmacy account created' LIMIT 1",
+            (account["id"],),
+        ).fetchone()
+        if not has_account_notice:
+            notice_time = datetime.now().isoformat(timespec="seconds")
+            conn.execute(
+                "INSERT INTO notifications(title,message,type,date,status,target_role,target_user_id,target_ref,created_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                ("Pharmacy account created",
+                 "Your pharmacy account has been created. You can manage your pharmacy profile and inventory here.",
+                 "Account", notice_time.replace("T", " "), "Unread", "pharmacy", account["id"], account["ref_id"], notice_time),
+            )
     conn.execute("CREATE TABLE IF NOT EXISTS sms_log (id INTEGER PRIMARY KEY AUTOINCREMENT, to_number TEXT, text TEXT, status TEXT, detail TEXT, created_at TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS support_tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, name TEXT, "
                  "role TEXT, subject TEXT, message TEXT, status TEXT DEFAULT 'Open', created_at TEXT)")
