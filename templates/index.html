@@ -1637,6 +1637,13 @@
         .pill.green{background:#dcf5e7;color:#0b7a55}.pill.orange{background:#fdeeda;color:#c77400}
         .pill.blue{background:#e1eefb;color:#2f6fb2}.pill.red{background:#fdeaea;color:#c0392b}.pill.grey{background:#eef1f3;color:#667085}
         .viewlink{color:var(--hv-green);font-weight:700;cursor:pointer}
+        .dcard h3 button.viewall{border:0;background:transparent;padding:5px 0;font:inherit;font-size:12px;color:var(--hv-green);cursor:pointer}
+        .pharmacy-table-scroll{width:100%;overflow-x:auto}.pharmacy-inventory-table tbody tr{cursor:pointer}.pharmacy-inventory-table tbody tr:hover{background:#f7fbf8}
+        .pharmacy-pagination{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;color:var(--hv-muted);font-size:12px}
+        .pharmacy-page-buttons{display:flex;align-items:center;gap:6px}.pharmacy-page-buttons button{padding:7px 10px}.pharmacy-page-number{border:1px solid #dce9e2;border-radius:8px;background:#fff;color:#34483d;cursor:pointer}.pharmacy-page-number.active{background:var(--hv-green);color:#fff;border-color:var(--hv-green)}
+        .pharmacy-page-buttons button:disabled{opacity:.45;cursor:not-allowed}.pharmacy-empty-state{padding:30px 18px;text-align:center;color:var(--hv-muted);border:1px dashed #cddbd2;border-radius:12px}.pharmacy-empty-state b{display:block;color:var(--hv-dark);margin-bottom:6px}.pharmacy-empty-state p{margin:0 0 14px;font-size:13px}
+        .pharmacy-stock-tabs button{flex:1;border:0;background:transparent;padding:9px 10px;border-radius:6px;color:inherit;cursor:pointer;font:inherit}.pharmacy-stock-tabs button.on{background:#fff;font-weight:700;color:var(--hv-dark)}
+        .pharmacy-stock-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:700px}.pharmacy-stock-form label{display:grid;gap:6px;font-size:13px;font-weight:600}.pharmacy-stock-form .wide{grid-column:1/-1}.pharmacy-stock-form input,.pharmacy-stock-form select{width:100%;padding:10px;border:1px solid #dce5df;border-radius:8px}
         .qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
         .qa{border-radius:14px;padding:18px 10px;text-align:center;font-weight:800;font-size:13px;cursor:pointer;border:1px solid var(--hv-line)}
         .qa span{display:block;font-size:24px;margin-bottom:7px}
@@ -1921,7 +1928,7 @@
         <div class="dash">
             <aside class="dside">
                 <div class="dlogo"><div class="leaf">🌿</div><div><b>HEALVIA</b><small>Health for Every Home</small></div></div>
-                <div style="text-align:center;padding:6px 0 14px"><div style="width:58px;height:58px;margin:0 auto 7px;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-size:27px">🏪</div><b style="font-size:13.5px">GreenCare Pharmacy</b><small style="display:block;color:#9fd3ba;font-size:11px">Pharmacy</small></div>
+                <div style="text-align:center;padding:6px 0 14px"><div class="pharmacy-sidebar-avatar" style="width:58px;height:58px;margin:0 auto 7px;border-radius:50%;background:#ffffff22;display:grid;place-items:center;font-size:27px">🏪</div><b id="pharmacySidebarName" style="font-size:13.5px">Pharmacy</b><small style="display:block;color:#9fd3ba;font-size:11px">Pharmacy</small></div>
                 <a class="on" data-pv="dashboard" onclick="showPharmacyView('dashboard')">🏠 Dashboard</a>
                 <a data-pv="inventory" onclick="showPharmacyView('inventory')">💊 Medicine Inventory</a>
                 <a data-pv="stock" onclick="showPharmacyView('stock')">📦 Stock Management</a>
@@ -1937,26 +1944,22 @@
                 <div class="dtop">
                     <div class="dsearch">🔍 <input placeholder="Search medicines, orders, customers..."></div>
                     <div class="dbell">🔔<i>3</i></div>
-                    <div class="davatar"><div class="av">🏪</div><div>GreenCare Pharmacy<small>Pharmacy</small></div></div>
+                    <div class="davatar"><div class="av">P</div><div>Pharmacy<small>Pharmacy</small></div></div>
                 </div>
 
                 <div class="pview on" id="pv-dashboard">
-                    <h1 class="dtitle">Welcome back, GreenCare Pharmacy!</h1>
+                    <h1 class="dtitle">Welcome back</h1>
                     <p class="dsub">Here's an overview of your pharmacy activity.</p>
                     <div class="dstats" id="pharmacySummary">
-                        <div class="dstat"><div class="dic" style="background:#e7f6ee">💊</div><div><small>Total Medicines</small><b id="sumTotal">0</b><br><span class="up">↑ 5%</span></div></div>
-                        <div class="dstat"><div class="dic" style="background:#e8f1fc">✔️</div><div><small>In Stock</small><b id="sumInStock">0</b><br><span class="up">↑ 12%</span></div></div>
-                        <div class="dstat"><div class="dic" style="background:#fdf0e3">⚠️</div><div><small>Out of Stock</small><b id="sumOutOfStock">0</b><br><span class="up" style="color:var(--hv-amber)">↓ 2%</span></div></div>
-                        <div class="dstat"><div class="dic" style="background:#e7f6ee">₹</div><div><small>Total Sales</small><b>₹48,230</b><br><span class="up">↑ 18%</span></div></div>
+                        <div class="dstat"><div class="dic" style="background:#e7f6ee">💊</div><div><small>Total Medicines</small><b id="sumTotal">0</b></div></div>
+                        <div class="dstat"><div class="dic" style="background:#e8f1fc">✔️</div><div><small>In Stock</small><b id="sumInStock">0</b></div></div>
+                        <div class="dstat"><div class="dic" style="background:#fdf0e3">⚠️</div><div><small>Out of Stock</small><b id="sumOutOfStock">0</b></div></div>
+                        <div class="dstat"><div class="dic" style="background:#e7f6ee">₹</div><div><small>Total Sales</small><b id="sumSales">₹0</b></div></div>
                     </div>
                     <div class="pharmacy-box" style="margin-bottom:16px"><p class="note" id="dashboardPharmacyIdentity">Inventory and orders are linked to this pharmacy account.</p><button class="primary" type="button" onclick="loadPharmacyDashboard()">Refresh Dashboard</button></div>
-                    <div id="livePharmacyOrders"></div><div id="dashboardResult" class="dashboard-shell" style="margin-top:6px;display:none;"></div>
                     <div class="dgrid">
-                        <div class="dcard"><h3>🛒 Recent Orders <span class="viewall" onclick="showPharmacyView('orders')">View All →</span></h3>
-                            <div class="actrow"><div class="aic" style="background:#e7f6ee">🛒</div><div><b>Order #1024</b><small>12 Apr 2025</small></div><span class="pill orange" style="margin-left:auto">Processing</span></div>
-                            <div class="actrow"><div class="aic" style="background:#e7f6ee">🛒</div><div><b>Order #1023</b><small>12 Apr 2025</small></div><span class="pill blue" style="margin-left:auto">Shipped</span></div>
-                            <div class="actrow"><div class="aic" style="background:#e7f6ee">🛒</div><div><b>Order #1022</b><small>11 Apr 2025</small></div><span class="pill green" style="margin-left:auto">Delivered</span></div>
-                            <div class="actrow" style="border:0"><div class="aic" style="background:#e7f6ee">🛒</div><div><b>Order #1021</b><small>10 Apr 2025</small></div><span class="pill green" style="margin-left:auto">Delivered</span></div>
+                        <div class="dcard"><h3>🛒 Recent Orders <button type="button" class="viewall" onclick="showPharmacyView('orders')">View All →</button></h3>
+                            <div id="pharmacyRecentOrders"><p class="csub">Loading orders…</p></div>
                             <h3 style="margin-top:18px">Quick Actions</h3>
                             <div class="qa-grid">
                                 <div class="qa mint" onclick="showPharmacyView('mypharmacy')"><span>➕</span>Add Medicine</div>
@@ -1965,12 +1968,8 @@
                                 <div class="qa mint" onclick="showPharmacyView('orders')"><span>👥</span>Customer Requests</div>
                             </div>
                         </div>
-                        <div class="dcard"><h3>⚠️ Medicine Stock Alert <span class="viewall">View All →</span></h3>
-                            <div class="actrow"><div class="aic" style="background:#fdeaea">💊</div><div><b>Paracetamol 500mg</b><small>Stock: 8</small></div><span class="pill orange" style="margin-left:auto">Low Stock</span></div>
-                            <div class="actrow"><div class="aic" style="background:#fdeaea">💊</div><div><b>Amoxicillin 500mg</b><small>Stock: 5</small></div><span class="pill orange" style="margin-left:auto">Low Stock</span></div>
-                            <div class="actrow"><div class="aic" style="background:#fdeaea">💊</div><div><b>ORS Packet</b><small>Stock: 0</small></div><span class="pill red" style="margin-left:auto">Out of Stock</span></div>
-                            <div class="actrow" style="border:0"><div class="aic" style="background:#fdeaea">💊</div><div><b>Cetirizine 10mg</b><small>Stock: 12</small></div><span class="pill orange" style="margin-left:auto">Low Stock</span></div>
-                            <div style="margin-top:14px;background:linear-gradient(120deg,#e9f8f0,#d9f1e4);border-radius:12px;padding:16px"><b>Healthy Communities<br>Stronger India</b><p style="color:var(--hv-muted);font-size:12px;margin:6px 0 0">Quality medicines for a healthier tomorrow. 🌿 Keep your inventory updated to help people in your community.</p></div>
+                        <div class="dcard"><h3>⚠️ Medicine Stock Alert <button type="button" class="viewall" onclick="showPharmacyStockAlerts()">View All →</button></h3>
+                            <div id="pharmacyDashboardStockAlerts"><p class="csub">Loading stock alerts…</p></div>
                         </div>
                     </div>
                 </div>
@@ -1978,51 +1977,23 @@
                 <div class="pview" id="pv-inventory">
                     <h1 class="dtitle">Medicine Inventory</h1>
                     <p class="dsub">Manage your medicine stock and details. Search and click any medicine to update its availability and quantity.</p>
-                    <div class="dcard">
+                    <div class="dcard pharmacy-inventory-card">
                         <p class="note" id="inventoryPharmacyIdentity">Your account's pharmacy inventory.</p><button class="secondary" onclick="showPharmacyView('mypharmacy')">+ Add Medicine</button>
                         <div class="pharmacy-box" style="margin-top:10px;"><input type="text" id="inventorySearch" placeholder="Search medicines..." oninput="filterInventoryTable()"></div>
                         <div id="inventoryTableWrap" style="margin-top:16px;"></div>
-                        <table class="dtable"><tr><th>#</th><th>Medicine Name</th><th>Category</th><th>Stock</th><th>Price (₹)</th><th>Status</th></tr>
-                        <tr><td>1</td><td>Paracetamol</td><td>Pain Relief</td><td>1200</td><td>₹10</td><td><span class="pill green">↑ In Stock</span></td></tr>
-                        <tr><td>2</td><td>Amoxicillin</td><td>Antibiotic</td><td>850</td><td>₹45</td><td><span class="pill green">↑ In Stock</span></td></tr>
-                        <tr><td>3</td><td>Cetirizine</td><td>Allergy</td><td>620</td><td>₹35</td><td><span class="pill green">↑ In Stock</span></td></tr>
-                        <tr><td>4</td><td>Vitamin D3</td><td>Nutritional</td><td>720</td><td>₹30</td><td><span class="pill green">↑ In Stock</span></td></tr>
-                        <tr><td>5</td><td>Ibuprofen</td><td>Pain Relief</td><td>500</td><td>₹20</td><td><span class="pill green">↑ In Stock</span></td></tr>
-                        <tr><td>6</td><td>Omeprazole</td><td>Acidity</td><td>340</td><td>₹40</td><td><span class="pill orange">Low Stock</span></td></tr></table>
-                        <p style="font-size:12px;color:var(--hv-muted)">Showing 1–6 of 215 medicines &nbsp; <span class="pill green">1</span> <span class="pill grey">2</span> <span class="pill grey">3</span></p>
                     </div>
                 </div>
 
                 <div class="pview" id="pv-stock">
                     <h1 class="dtitle">Stock Management</h1>
                     <p class="dsub">Update stock levels and manage low stock alerts.</p>
-                    <div class="dgrid">
-                        <div class="dcard"><h3>Update Stock</h3>
-                            <div class="ltabs"><span class="on">Stock Update</span><span>Low Stock Alerts</span><span>Stock History</span></div>
-                            <label>Select Medicine</label><select id="stockMedicineSelect"><option>Paracetamol 500mg</option><option>Amoxicillin 500mg</option><option>Cetirizine 10mg</option><option>Omeprazole</option></select>
-                            <label style="display:block;margin-top:12px">Current Stock: <b>120</b></label>
-                            <input type="number" id="stockNewQty" placeholder="New Stock Quantity" style="width:100%;margin-top:8px">
-                            <button class="primary" style="width:100%;margin-top:14px" onclick="alert('Stock updated (demo). Use Medicine Inventory to save real stock to your database.')">Update Stock</button>
+                    <div class="dcard">
+                        <div class="ltabs pharmacy-stock-tabs" role="tablist" aria-label="Stock views">
+                            <button type="button" class="on" data-stock-tab="update" onclick="setPharmacyStockTab('update')">Stock Update</button>
+                            <button type="button" data-stock-tab="alerts" onclick="setPharmacyStockTab('alerts')">Low Stock Alerts</button>
+                            <button type="button" data-stock-tab="history" onclick="setPharmacyStockTab('history')">Stock History</button>
                         </div>
-                        <div class="dcard"><h3>⚠️ Low Stock Items <span class="pill red" style="margin-left:auto">7 items</span></h3>
-                            <table class="dtable"><tr><th>Medicine</th><th>Current Stock</th><th>Action</th></tr>
-                            <tr><td>Omeprazole</td><td>15</td><td><span class="viewlink">Restock</span></td></tr>
-                            <tr><td>Vitamin B12</td><td>20</td><td><span class="viewlink">Restock</span></td></tr>
-                            <tr><td>Calcium</td><td>25</td><td><span class="viewlink">Restock</span></td></tr>
-                            <tr><td>Zinc Tablets</td><td>30</td><td><span class="viewlink">Restock</span></td></tr>
-                            <tr><td>Iron Supplements</td><td>35</td><td><span class="viewlink">Restock</span></td></tr></table>
-                        </div>
-                    </div>
-                    <div class="dcard"><h3>Update Medicine Availability (saved to database)</h3><p class="csub">This form writes to your real Healvia inventory.</p>
-                        <div class="portal-grid">
-                            <div class="portal-panel"><h3>Pharmacy Profile</h3><p class="csub">Your Pharmacy ID is assigned automatically and cannot be changed.</p><input type="text" id="pharmacyName" placeholder="Pharmacy name"><input type="text" id="ownerName" placeholder="Owner / Shopkeeper name"><input type="text" id="pharmacyPhone" placeholder="Phone number"><input type="text" id="pharmacyAddress" placeholder="Pharmacy address">
-                                <div class="button-row"><button type="button" class="secondary" onclick="usePharmacyLocation()">📍 Use my location</button></div>
-                                <p id="pharmacyLocationStatus" style="margin-top:8px;font-size:13px;color:#667085;"></p>
-                                <input type="hidden" id="pharmacyLat"><input type="hidden" id="pharmacyLng">
-                                <div class="button-row"><button class="primary" onclick="registerPharmacy()">Save Pharmacy Profile</button></div><p id="registrationResult" style="margin-top:12px;"></p></div>
-                            <div class="portal-panel"><h3>Update Medicine Availability</h3><p class="note">Stock updates are saved to your assigned pharmacy account.</p><input type="text" id="inventoryMedicine" placeholder="Medicine name"><input type="number" id="medicineQuantity" placeholder="Quantity available" min="0"><label style="display:flex;align-items:center;gap:10px;margin:12px 0;"><input type="checkbox" id="medicineAvailable" style="width:auto;">Medicine currently available</label>
-                                <div class="button-row"><button class="primary" onclick="updateMedicineInventory()">💊 Update Availability</button></div><p id="inventoryResult" style="margin-top:12px;"></p></div>
-                        </div>
+                        <div id="pharmacyStockPanel"><p class="csub">Loading your pharmacy stock…</p></div>
                     </div>
                 </div>
 
@@ -2036,8 +2007,7 @@
                     <h1 class="dtitle">Orders &amp; Requests</h1>
                     <p class="dsub">View and manage medicine orders.</p>
                     <div class="dcard">
-                        <div class="ltabs"><span class="on">All Orders (87)</span><span>Pending (12)</span><span>Shipped (34)</span><span>Delivered (41)</span></div>
-                        <table class="dtable"><tr><th>#</th><th>Patient</th><th>Medicine(s)</th><th>Quantity</th><th>Total (₹)</th><th>Status</th><th>Actions</th></tr><tr><td>ORD1024</td><td>Ayesha Khan</td><td>Paracetamol</td><td>2 Strip</td><td>₹20</td><td><span class="pill orange">Pending</span></td><td><span class="viewlink">View</span></td></tr><tr><td>ORD1023</td><td>Rizwan Ahmed</td><td>Amoxicillin</td><td>1 Strip</td><td>₹45</td><td><span class="pill blue">Confirmed</span></td><td><span class="viewlink">View</span></td></tr><tr><td>ORD1022</td><td>Sana Fatima</td><td>Cetirizine</td><td>1 Bottle</td><td>₹35</td><td><span class="pill green">Delivered</span></td><td><span class="viewlink">View</span></td></tr><tr><td>ORD1021</td><td>Ali Raza</td><td>Vitamin D3</td><td>1 Strip</td><td>₹30</td><td><span class="pill blue">Shipped</span></td><td><span class="viewlink">View</span></td></tr><tr><td>ORD1020</td><td>Fatima Noor</td><td>Ibuprofen</td><td>2 Strip</td><td>₹40</td><td><span class="pill green">Delivered</span></td><td><span class="viewlink">View</span></td></tr></table>
+                        <div id="pharmacyOrdersTable"><p class="csub">Loading your orders…</p></div>
                     </div>
                 </div>
 
@@ -2045,19 +2015,8 @@
                     <h1 class="dtitle">Sales Report</h1>
                     <p class="dsub">Track your pharmacy sales and revenue.</p>
                     <div class="dgrid">
-                        <div class="dcard">
-                            <div class="ltabs"><span class="on">Overview</span><span>Monthly Report</span><span>Custom Range</span></div>
-                            <p><small style="color:var(--hv-muted)">Total Sales</small><br><b style="font-size:26px">₹48,230</b> <span class="up" style="color:var(--hv-bright);font-weight:800">↑ 18%</span></p>
-                            <p><small style="color:var(--hv-muted)">Total Orders</small><br><b style="font-size:26px">87</b> <span class="up" style="color:var(--hv-bright);font-weight:800">↑ 12%</span></p>
-                        </div>
-                        <div class="dcard"><h3>Sales Overview</h3>
-                            <div style="display:flex;align-items:flex-end;gap:16px;height:130px;padding-top:10px">
-                                <div style="flex:1;background:#bfe6d2;border-radius:8px 8px 0 0;height:45%"></div><div style="flex:1;background:#8fd4b2;border-radius:8px 8px 0 0;height:60%"></div><div style="flex:1;background:#4dbb8a;border-radius:8px 8px 0 0;height:75%"></div><div style="flex:1;background:var(--hv-green);border-radius:8px 8px 0 0;height:95%"></div>
-                            </div><div style="display:flex;gap:16px;font-size:11px;color:var(--hv-muted)"><span style="flex:1;text-align:center">Week 1</span><span style="flex:1;text-align:center">Week 2</span><span style="flex:1;text-align:center">Week 3</span><span style="flex:1;text-align:center">Week 4</span></div>
-                        </div>
-                        <div class="dcard"><h3>Top Selling Medicines</h3>
-                            <p style="line-height:2.1;font-size:13.5px"><b style="color:var(--hv-green)">1</b> Paracetamol<br><b style="color:var(--hv-green)">2</b> Amoxicillin<br><b style="color:var(--hv-green)">3</b> Cetirizine<br><b style="color:var(--hv-green)">4</b> Vitamin D3<br><b style="color:var(--hv-green)">5</b> Ibuprofen</p>
-                        </div>
+                        <div class="dcard"><p><small style="color:var(--hv-muted)">Delivered sales</small><br><b id="pharmacySalesTotal" style="font-size:26px">₹0</b></p><p><small style="color:var(--hv-muted)">Total orders</small><br><b id="pharmacySalesOrderCount" style="font-size:26px">0</b></p><p class="csub">Sales include completed orders recorded for this pharmacy.</p></div>
+                        <div class="dcard"><h3>Order activity</h3><div id="pharmacySalesOrders"><p class="csub">Loading sales…</p></div></div>
                     </div>
                 </div>
 
@@ -7487,23 +7446,7 @@
         }
 
         async function loadPharmacyDashboard() {
-            var pharmacyId = getStoredPharmacyId();
-            var result = document.getElementById("dashboardResult");
-            if (!pharmacyId) { result.style.display = "block"; result.textContent = "Sign in to a pharmacy account to load its dashboard."; return; }
-            savePharmacyId(pharmacyId); loadPharmacySummary(pharmacyId);
-            result.style.display = "block"; result.textContent = "Loading your pharmacy inventory?";
-            try {
-                var response = await fetch("/api/pharmacy/" + encodeURIComponent(pharmacyId) + "/inventory");
-                if (!response.ok) throw new Error("Could not load your pharmacy inventory.");
-                var data = await response.json();
-                if (!data.success) throw new Error("Inventory could not be loaded.");
-                var code = formatPharmacyId(pharmacyId);
-                if (!data.inventory.length) {
-                    result.innerHTML = '<div class="dcard"><h3>No medicines added</h3><p>This pharmacy has not added any medicines yet.</p><p class="csub">Pharmacy ID: <b>' + code + '</b></p></div>';
-                    return;
-                }
-                result.innerHTML = '<div class="dcard"><h3>Medicine inventory</h3><p class="csub">Pharmacy ID: <b>' + code + '</b></p>' + hvTable(["Medicine", "Quantity", "Availability", "Updated"], data.inventory.map(function (item) { return [escapeHtml(item.medicine_name), item.quantity, item.available ? "Available" : "Unavailable", escapeHtml(item.updated_at || "")]; })) + '</div>';
-            } catch (error) { result.textContent = error.message || "Could not load your pharmacy inventory."; }
+            await loadPharmacyLive();
         }
 
         function recenterOnUser() {
@@ -7706,8 +7649,13 @@
         }
         function savePharmacyId(id) {
             var account = activePharmacyAccount();
-            if (account && account.role === "pharmacy") id = account.ref_id;
             if (id === null || id === undefined || id === "") return;
+            if (account && account.role === "pharmacy") {
+                account.ref_id = parseInt(id, 10) || id;
+                account.pharmacy_code = formatPharmacyId(id);
+                if (window.HV_USER) window.HV_USER = account;
+                try { localStorage.setItem("healviaUser", JSON.stringify(account)); } catch (e) { }
+            }
             try { localStorage.setItem(PHARMACY_ID_KEY, String(id)); } catch (e) { }
         }
         async function loadPharmacyProfile() {
@@ -7721,6 +7669,11 @@
                 var data = await response.json();
                 if (!response.ok || !data.success) throw new Error(data.message || "Could not load pharmacy profile.");
                 var pharmacy = data.pharmacy, id = String(pharmacy.id), code = pharmacy.pharmacy_code || formatPharmacyId(id);
+                account.ref_id = parseInt(id, 10);
+                account.org_name = pharmacy.name || account.org_name;
+                account.pharmacy_code = code;
+                if (window.HV_USER) window.HV_USER = account;
+                try { localStorage.setItem("healviaUser", JSON.stringify(account)); } catch (e) { }
                 savePharmacyId(id);
                 if (target) target.innerHTML = '<div class="dgrid"><div class="dcard"><h3>Pharmacy Details</h3><div class="kv"><b>Pharmacy ID</b><span><code>' + escapeHtml(code) + '</code> <small>Permanent</small></span></div><div class="kv"><b>Pharmacy Name</b><span>' + escapeHtml(pharmacy.name || "") + '</span></div><div class="kv"><b>Owner</b><span>' + escapeHtml(pharmacy.owner_name || account.name || "") + '</span></div><div class="kv"><b>Phone</b><span>' + escapeHtml(pharmacy.phone || account.phone || "Not set") + '</span></div></div><div class="dcard"><h3>Address</h3><p>' + escapeHtml(pharmacy.address || "Address not added") + '</p><p class="csub">This ID is assigned to the pharmacy account and stays the same.</p></div></div>';
                 var hint = document.getElementById("dashboardPharmacyIdentity"); if (hint) hint.innerHTML = 'Pharmacy ID: <b>' + escapeHtml(code) + '</b> | Your dashboard is linked to this account.';
@@ -7737,6 +7690,7 @@
             document.querySelectorAll("#sp-pharmacy .pside a[data-pv], #sp-pharmacy .dside a[data-pv]").forEach(function (link) { link.classList.toggle("on", link.dataset.pv === name); });
             if (name === "dashboard") { var id = getStoredPharmacyId(); if (id) { savePharmacyId(id); loadPharmacySummary(id); } }
             if (name === "inventory") loadPharmacyInventoryTable();
+            if (name === "stock") { loadPharmacyInventoryTable(); renderPharmacyStockTab(); }
             if (name === "mypharmacy") loadPharmacyProfile();
         }
 
@@ -7751,10 +7705,13 @@
                 if (!response.ok) throw new Error("Could not load inventory.");
                 var data = await response.json();
                 var items = data.inventory || [];
-                var stocked = items.filter(function (i) { return i.available; }).length;
+                var stocked = items.filter(function (i) { return i.available && Number(i.quantity) > 0; }).length;
                 total.innerText = items.length;
                 inStock.innerText = stocked;
                 outStock.innerText = items.length - stocked;
+                pharmacyInventoryData = items;
+                renderPharmacyDashboardStockAlerts();
+                renderPharmacyStockTab();
             } catch (error) {
                 console.error("Pharmacy summary error:", error);
                 total.innerText = "—"; inStock.innerText = "—"; outStock.innerText = "—";
@@ -7762,6 +7719,9 @@
         }
 
         var pharmacyInventoryData = [];
+        var pharmacyInventoryPage = 1;
+        var pharmacyInventoryPageSize = 8;
+        var pharmacyStockTab = "update";
 
         async function loadPharmacyInventoryTable() {
             var wrap = document.getElementById("inventoryTableWrap");
@@ -7779,7 +7739,10 @@
                 var data = await response.json();
                 if (!data.success) throw new Error("Inventory could not be loaded.");
                 pharmacyInventoryData = data.inventory || [];
+                pharmacyInventoryPage = 1;
                 renderInventoryTable();
+                renderPharmacyDashboardStockAlerts();
+                renderPharmacyStockTab();
                 loadPharmacySummary(pharmacyId);
             } catch (error) {
                 console.error("Inventory table error:", error);
@@ -7788,6 +7751,7 @@
         }
 
         function filterInventoryTable() {
+            pharmacyInventoryPage = 1;
             renderInventoryTable();
         }
 
@@ -7799,6 +7763,7 @@
 
         function inventoryTableHead() {
             return '<thead><tr>' +
+                '<th style="text-align:left;padding:12px 14px;border-bottom:1px solid #dce9e2;font-size:13px;color:#667085;width:55px;">#</th>' +
                 '<th style="text-align:left;padding:10px;border-bottom:1px solid #dce9e2;font-size:13px;color:#667085;">Medicine Name</th>' +
                 '<th style="text-align:left;padding:10px;border-bottom:1px solid #dce9e2;font-size:13px;color:#667085;">Stock Status</th>' +
                 '<th style="text-align:left;padding:10px;border-bottom:1px solid #dce9e2;font-size:13px;color:#667085;">Quantity</th>' +
@@ -7814,28 +7779,50 @@
             });
         }
 
+        function inventoryPageItems() {
+            var items = filteredInventory(), start = (pharmacyInventoryPage - 1) * pharmacyInventoryPageSize;
+            return items.slice(start, start + pharmacyInventoryPageSize);
+        }
+
+        function setInventoryPage(page) {
+            pharmacyInventoryPage = Math.max(1, parseInt(page, 10) || 1);
+            renderInventoryTable();
+        }
+
         function renderInventoryTable() {
             var wrap = document.getElementById("inventoryTableWrap");
             if (!wrap) return;
+            var items = filteredInventory();
             if (!pharmacyInventoryData.length) {
-                wrap.innerHTML = '<p style="color:#667085;font-size:14px;">No medicines found for this pharmacy.</p>';
+                wrap.innerHTML = '<div class="pharmacy-empty-state"><b>Your inventory is empty</b><p>Add your first medicine to start tracking stock for this pharmacy.</p><button class="primary" type="button" onclick="showPharmacyView(\'mypharmacy\')">Add Medicine</button></div>';
                 return;
             }
-            var items = filteredInventory();
             if (!items.length) {
                 wrap.innerHTML = '<p style="color:#667085;font-size:14px;">No medicines match your search.</p>';
                 return;
             }
-            var html = '<table class="act" style="width:100%;border-collapse:collapse;">' + inventoryTableHead() + '<tbody>';
-            items.forEach(function (item) {
-                html += '<tr style="cursor:pointer;" onclick="editInventoryRow(' + item.id + ')">' +
+            var pageCount = Math.ceil(items.length / pharmacyInventoryPageSize);
+            pharmacyInventoryPage = Math.min(pharmacyInventoryPage, pageCount);
+            var start = (pharmacyInventoryPage - 1) * pharmacyInventoryPageSize;
+            var shown = items.slice(start, start + pharmacyInventoryPageSize);
+            var html = '<div class="pharmacy-table-scroll"><table class="dtable pharmacy-inventory-table">' + inventoryTableHead() + '<tbody>';
+            shown.forEach(function (item, index) {
+                html += '<tr class="pharmacy-inventory-row" onclick="editInventoryRow(' + item.id + ')">' +
+                    '<td>' + (start + index + 1) + '</td>' +
                     '<td>' + escapeHtml(item.medicine_name) + '</td>' +
                     '<td>' + inventoryBadge(item.available) + '</td>' +
                     '<td>' + escapeHtml(item.quantity) + '</td>' +
                     '<td title="' + escapeHtml(formatFullTimestamp(item.updated_at)) + '">' + escapeHtml(formatRelativeTime(item.updated_at)) + '</td>' +
                     '</tr>';
             });
-            html += '</tbody></table>';
+            html += '</tbody></table></div><div class="pharmacy-pagination"><span>Showing ' + (start + 1) + '–' + Math.min(start + pharmacyInventoryPageSize, items.length) + ' of ' + items.length + ' medicines</span><div class="pharmacy-page-buttons">';
+            html += '<button type="button" class="secondary" ' + (pharmacyInventoryPage === 1 ? 'disabled' : '') + ' onclick="setInventoryPage(' + (pharmacyInventoryPage - 1) + ')">Previous</button>';
+            var firstPage = Math.max(1, pharmacyInventoryPage - 2), lastPage = Math.min(pageCount, firstPage + 4);
+            firstPage = Math.max(1, lastPage - 4);
+            if (firstPage > 1) html += '<button type="button" class="pharmacy-page-number" onclick="setInventoryPage(1)">1</button><span>…</span>';
+            for (var p = firstPage; p <= lastPage; p++) html += '<button type="button" class="pharmacy-page-number ' + (p === pharmacyInventoryPage ? 'active' : '') + '" aria-current="' + (p === pharmacyInventoryPage ? 'page' : 'false') + '" onclick="setInventoryPage(' + p + ')">' + p + '</button>';
+            if (lastPage < pageCount) html += '<span>…</span><button type="button" class="pharmacy-page-number" onclick="setInventoryPage(' + pageCount + ')">' + pageCount + '</button>';
+            html += '<button type="button" class="secondary" ' + (pharmacyInventoryPage === pageCount ? 'disabled' : '') + ' onclick="setInventoryPage(' + (pharmacyInventoryPage + 1) + ')">Next</button></div></div>';
             wrap.innerHTML = html;
         }
 
@@ -7845,11 +7832,12 @@
             if (!item) return;
             var wrap = document.getElementById("inventoryTableWrap");
             if (!wrap) return;
-            var items = filteredInventory();
-            var html = '<table class="act" style="width:100%;border-collapse:collapse;">' + inventoryTableHead() + '<tbody>';
-            items.forEach(function (i) {
+            var items = inventoryPageItems();
+            var html = '<div class="pharmacy-table-scroll"><table class="dtable pharmacy-inventory-table">' + inventoryTableHead() + '<tbody>';
+            items.forEach(function (i, index) {
                 if (i.id !== id) {
                     html += '<tr style="cursor:pointer;" onclick="editInventoryRow(' + i.id + ')">' +
+                        '<td>' + (((pharmacyInventoryPage - 1) * pharmacyInventoryPageSize) + index + 1) + '</td>' +
                         '<td>' + escapeHtml(i.medicine_name) + '</td>' +
                         '<td>' + inventoryBadge(i.available) + '</td>' +
                         '<td>' + escapeHtml(i.quantity) + '</td>' +
@@ -7858,6 +7846,7 @@
                     return;
                 }
                 html += '<tr style="background:#f7fbf8;">' +
+                    '<td>' + (((pharmacyInventoryPage - 1) * pharmacyInventoryPageSize) + index + 1) + '</td>' +
                     '<td><b>' + escapeHtml(i.medicine_name) + '</b></td>' +
                     '<td><label style="display:flex;align-items:center;gap:6px;font-size:13px;"><input type="checkbox" id="editAvail-' + i.id + '"' + (i.available ? ' checked' : '') + '> Available</label></td>' +
                     '<td><input type="number" id="editQty-' + i.id + '" min="0" value="' + escapeHtml(i.quantity) + '" style="width:90px;"></td>' +
@@ -7865,7 +7854,7 @@
                     '<button class="secondary" style="padding:6px 12px;font-size:13px;" onclick="cancelInventoryEdit()">Cancel</button></div></td>' +
                     '</tr>';
             });
-            html += '</tbody></table>';
+            html += '</tbody></table></div>';
             wrap.innerHTML = html;
         }
 
@@ -7900,11 +7889,109 @@
                 item.quantity = data.quantity;
                 item.updated_at = data.updated_at;
                 renderInventoryTable();
-                loadPharmacySummary(pharmacyId);
+                await loadPharmacySummary(pharmacyId);
             } catch (error) {
                 console.error("Inventory save error:", error);
                 alert("Could not update inventory: " + error.message);
             }
+        }
+
+        function lowStockItems() {
+            return pharmacyInventoryData.filter(function (item) {
+                return !item.available || Number(item.quantity) <= 10;
+            }).sort(function (a, b) { return Number(a.quantity) - Number(b.quantity); });
+        }
+
+        function renderPharmacyDashboardStockAlerts() {
+            var target = document.getElementById("pharmacyDashboardStockAlerts");
+            if (!target) return;
+            var alerts = lowStockItems().slice(0, 4);
+            if (!alerts.length) {
+                target.innerHTML = '<p class="csub">No low-stock items. Alerts will appear here when stock reaches 10 or fewer.</p>';
+                return;
+            }
+            target.innerHTML = alerts.map(function (item) {
+                var out = !item.available || Number(item.quantity) <= 0;
+                return '<div class="actrow"><div class="aic" style="background:#fdeaea">💊</div><div><b>' + escapeHtml(item.medicine_name) + '</b><small>Stock: ' + escapeHtml(item.quantity) + '</small></div><span class="pill ' + (out ? 'red' : 'orange') + '" style="margin-left:auto">' + (out ? 'Out of Stock' : 'Low Stock') + '</span></div>';
+            }).join("");
+        }
+
+        function showPharmacyStockAlerts() {
+            showPharmacyView("stock");
+            setPharmacyStockTab("alerts");
+        }
+
+        function setPharmacyStockTab(tab, selectedId) {
+            pharmacyStockTab = tab || "update";
+            document.querySelectorAll(".pharmacy-stock-tabs [data-stock-tab]").forEach(function (button) {
+                button.classList.toggle("on", button.dataset.stockTab === pharmacyStockTab);
+            });
+            renderPharmacyStockTab(selectedId);
+        }
+
+        function renderPharmacyStockTab(selectedId) {
+            var target = document.getElementById("pharmacyStockPanel");
+            if (!target) return;
+            if (!pharmacyInventoryData.length) {
+                target.innerHTML = '<div class="pharmacy-empty-state"><b>No stock to manage yet</b><p>Add medicines to this pharmacy account before managing stock.</p><button class="primary" type="button" onclick="showPharmacyView(\'mypharmacy\')">Add Medicine</button></div>';
+                return;
+            }
+            if (pharmacyStockTab === "alerts") {
+                var alerts = lowStockItems();
+                if (!alerts.length) { target.innerHTML = '<p class="csub">No low-stock items. This pharmacy currently has no stock alerts.</p>'; return; }
+                target.innerHTML = '<div class="pharmacy-table-scroll"><table class="dtable"><thead><tr><th>Medicine</th><th>Quantity</th><th>Status</th><th>Action</th></tr></thead><tbody>' + alerts.map(function (item) {
+                    var out = !item.available || Number(item.quantity) <= 0;
+                    return '<tr><td>' + escapeHtml(item.medicine_name) + '</td><td>' + escapeHtml(item.quantity) + '</td><td><span class="pill ' + (out ? 'red' : 'orange') + '">' + (out ? 'Out of Stock' : 'Low Stock') + '</span></td><td><button class="secondary" type="button" onclick="setPharmacyStockTab(\'update\',' + item.id + ')">Update stock</button></td></tr>';
+                }).join("") + '</tbody></table></div>';
+                return;
+            }
+            if (pharmacyStockTab === "history") {
+                var sorted = pharmacyInventoryData.slice().sort(function (a, b) { return String(b.updated_at || "").localeCompare(String(a.updated_at || "")); });
+                target.innerHTML = '<div class="pharmacy-table-scroll"><table class="dtable"><thead><tr><th>Medicine</th><th>Current quantity</th><th>Availability</th><th>Last updated</th></tr></thead><tbody>' + sorted.map(function (item) {
+                    return '<tr><td>' + escapeHtml(item.medicine_name) + '</td><td>' + escapeHtml(item.quantity) + '</td><td>' + inventoryBadge(item.available) + '</td><td>' + escapeHtml(item.updated_at || 'Not recorded') + '</td></tr>';
+                }).join("") + '</tbody></table></div>';
+                return;
+            }
+            var selected = pharmacyInventoryData.find(function (item) { return String(item.id) === String(selectedId); }) || pharmacyInventoryData[0];
+            target.innerHTML = '<div class="pharmacy-stock-form"><label class="wide">Select medicine<select id="stockMedicineSelect" onchange="renderPharmacyStockTab(this.value)">' + pharmacyInventoryData.map(function (item) {
+                return '<option value="' + item.id + '" ' + (String(item.id) === String(selected.id) ? 'selected' : '') + '>' + escapeHtml(item.medicine_name) + '</option>';
+            }).join("") + '</select></label><label>Quantity in stock<input id="stockNewQty" type="number" min="0" value="' + escapeHtml(selected.quantity) + '"></label><label>Availability<select id="stockAvailable"><option value="true" ' + (selected.available ? 'selected' : '') + '>Available</option><option value="false" ' + (!selected.available ? 'selected' : '') + '>Unavailable</option></select></label><div class="wide"><button type="button" class="primary" onclick="saveStockFromPanel(' + selected.id + ')">Save stock update</button><span id="stockUpdateResult" class="csub" style="margin-left:10px"></span></div></div>';
+        }
+
+        async function saveStockFromPanel(itemId) {
+            var item = pharmacyInventoryData.find(function (entry) { return String(entry.id) === String(itemId); });
+            if (!item) return;
+            var qty = Math.max(0, parseInt((document.getElementById("stockNewQty") || {}).value, 10) || 0);
+            var available = (document.getElementById("stockAvailable") || {}).value === "true";
+            var result = document.getElementById("stockUpdateResult");
+            try {
+                var data = await hvApi("/api/pharmacy/inventory", { method: "POST", body: JSON.stringify({ pharmacy_id: getStoredPharmacyId(), medicine_name: item.medicine_name, quantity: qty, available: available }) });
+                if (!data.success) throw new Error(data.message || "Could not update stock.");
+                if (result) result.textContent = "Stock updated.";
+                await loadPharmacyInventoryTable();
+                renderPharmacyStockTab(itemId);
+            } catch (error) { if (result) result.textContent = error.message; }
+        }
+
+        function renderPharmacyOrders(orders) {
+            var preview = document.getElementById("pharmacyRecentOrders"), table = document.getElementById("pharmacyOrdersTable");
+            var rows = (orders || []).slice().sort(function (a, b) { return Number(b.id) - Number(a.id); });
+            if (preview) preview.innerHTML = rows.length ? rows.slice(0, 4).map(function (order) {
+                return '<div class="actrow"><div class="aic" style="background:#e7f6ee">🛒</div><div><b>Order #' + escapeHtml(order.id) + ' · ' + escapeHtml(order.patient_name || 'Patient') + '</b><small>' + escapeHtml(order.medicine || '') + ' · ' + escapeHtml(order.date || '') + '</small></div><span class="pill ' + ({ Pending: 'orange', Confirmed: 'blue', Processing: 'blue', Shipped: 'blue', Delivered: 'green', Cancelled: 'red' }[order.status] || 'grey') + '" style="margin-left:auto">' + escapeHtml(order.status || 'Pending') + '</span></div>';
+            }).join("") : '<p class="csub">No orders have been placed for this pharmacy yet.</p>';
+            if (table) table.innerHTML = rows.length ? '<div class="pharmacy-table-scroll"><table class="dtable"><thead><tr><th>Order</th><th>Patient</th><th>Medicine</th><th>Quantity</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead><tbody>' + rows.map(function (order) {
+                return '<tr><td>#' + escapeHtml(order.id) + '</td><td>' + escapeHtml(order.patient_name || '') + '</td><td>' + escapeHtml(order.medicine || '') + '</td><td>' + escapeHtml(order.quantity || '') + '</td><td>₹' + escapeHtml(order.total || 0) + '</td><td>' + hvPill(order.status || 'Pending') + '</td><td><select aria-label="Update order status" onchange="hvOrderStatus(' + Number(order.id) + ',this.value);this.value=\'\'"><option value="">Update</option><option>Confirmed</option><option>Processing</option><option>Shipped</option><option>Delivered</option></select></td></tr>';
+            }).join("") + '</tbody></table></div>' : '<p class="csub">No orders have been placed for this pharmacy yet.</p>';
+        }
+
+        function renderPharmacySales(orders) {
+            var delivered = (orders || []).filter(function (order) { return String(order.status).toLowerCase() === "delivered"; });
+            var total = delivered.reduce(function (sum, order) { return sum + (Number(order.total) || 0); }, 0);
+            var totalEl = document.getElementById("sumSales"), salesEl = document.getElementById("pharmacySalesTotal"), countEl = document.getElementById("pharmacySalesOrderCount"), listEl = document.getElementById("pharmacySalesOrders");
+            if (totalEl) totalEl.textContent = "₹" + total.toLocaleString("en-IN");
+            if (salesEl) salesEl.textContent = "₹" + total.toLocaleString("en-IN");
+            if (countEl) countEl.textContent = String((orders || []).length);
+            if (listEl) listEl.innerHTML = delivered.length ? '<div class="pharmacy-table-scroll"><table class="dtable"><thead><tr><th>Order</th><th>Medicine</th><th>Date</th><th>Amount</th></tr></thead><tbody>' + delivered.map(function (order) { return '<tr><td>#' + escapeHtml(order.id) + '</td><td>' + escapeHtml(order.medicine || '') + '</td><td>' + escapeHtml(order.date || '') + '</td><td>₹' + escapeHtml(order.total || 0) + '</td></tr>'; }).join("") + '</tbody></table></div>' : '<p class="csub">Completed sales will appear here after orders are marked delivered.</p>';
         }
 
         (function initPharmacyPortal() {
@@ -8147,30 +8234,44 @@
         }
         /* ---------- PHARMACY ---------- */
         async function loadPharmacyLive() {
+            try {
+                var me = await hvApi("/api/me");
+                if (me.user && me.user.role === "pharmacy") {
+                    HV_USER = me.user;
+                    localStorage.setItem("healviaUser", JSON.stringify(HV_USER));
+                }
+            } catch (e) { console.warn("Could not refresh pharmacy account details:", e); }
+
             var pharmacyProfile = await loadPharmacyProfile();
             if (HV_USER && HV_USER.role === "pharmacy" && HV_USER.ref_id) {
                 savePharmacyId(HV_USER.ref_id);
-                loadPharmacySummary(HV_USER.ref_id);
+                var pharmacyName = pharmacyProfile && pharmacyProfile.name || HV_USER.org_name || HV_USER.name || "Pharmacy";
+                var accountName = HV_USER.name || (pharmacyProfile && pharmacyProfile.owner_name) || pharmacyName;
                 var page = document.getElementById("sp-pharmacy");
                 if (page) {
                     var avatar = page.querySelector(".davatar .av"), identity = avatar && avatar.nextElementSibling;
-                    var name = pharmacyProfile && pharmacyProfile.name || HV_USER.org_name || HV_USER.name;
-                    if (avatar) avatar.textContent = String(name || "P").charAt(0).toUpperCase();
-                    if (identity) { var textNode = identity.firstChild; if (textNode && textNode.nodeType === 3) textNode.nodeValue = name || "Pharmacy"; if (identity.querySelector("small")) identity.querySelector("small").textContent = "Pharmacy"; }
+                    if (avatar) avatar.textContent = String(accountName).trim().charAt(0).toUpperCase();
+                    if (identity) { var textNode = identity.firstChild; if (textNode && textNode.nodeType === 3) textNode.nodeValue = accountName; if (identity.querySelector("small")) identity.querySelector("small").textContent = "Pharmacy account"; }
+                    var sidebarName = page.querySelector("#pharmacySidebarName"), sidebarAvatar = page.querySelector(".pharmacy-sidebar-avatar");
+                    if (sidebarName) sidebarName.textContent = pharmacyName;
+                    if (sidebarAvatar) sidebarAvatar.textContent = String(pharmacyName).trim().charAt(0).toUpperCase();
                     var title = page.querySelector(".dmain > .pview.on .dtitle");
-                    if (title && title.textContent.indexOf("Welcome back") === 0) title.textContent = "Welcome back, " + (name || "Pharmacy") + "!";
+                    if (title && title.textContent.indexOf("Welcome back") === 0) title.textContent = "Welcome back, " + accountName + "!";
                 }
+                await loadPharmacyInventoryTable();
             }
-            var box = document.getElementById("livePharmacyOrders"); if (!box) return;
             try {
-                var od = await hvApi("/api/orders");
-                box.innerHTML = '<div class="dcard"><h3>🛒 Orders for Your Pharmacy (live) — update status</h3>' + hvTable(["Patient","Medicine","Qty","Total","Status",""],
-                    od.orders.map(function (o) { return [hvEsc(o.patient_name), hvEsc(o.medicine), hvEsc(o.quantity), "₹" + o.total, hvPill(o.status), '<span class="viewlink" onclick="hvOrderStatus(' + o.id + ',\'Confirmed\')">Confirm</span> · <span class="viewlink" onclick="hvOrderStatus(' + o.id + ',\'Shipped\')">Ship</span> · <span class="viewlink" onclick="hvOrderStatus(' + o.id + ',\'Delivered\')">Deliver</span>']; })) + "</div>";
-                var ob = document.querySelector("#pv-orders .dcard");
-                if (ob) ob.innerHTML = '<h3>Orders &amp; Requests (live)</h3>' + hvTable(["#","Patient","Medicine","Qty","Total","Status",""], od.orders.map(function (o) { return [o.id, hvEsc(o.patient_name), hvEsc(o.medicine), hvEsc(o.quantity), "₹" + o.total, hvPill(o.status), '<span class="viewlink" onclick="hvOrderStatus(' + o.id + ',\'Delivered\')">Mark Delivered</span>']; }));
-            } catch (e) {}
+                var orderData = await hvApi("/api/orders");
+                var orders = orderData.orders || [];
+                renderPharmacyOrders(orders);
+                renderPharmacySales(orders);
+            } catch (error) {
+                console.error("Could not load pharmacy orders:", error);
+                renderPharmacyOrders([]);
+                renderPharmacySales([]);
+            }
         }
-        async function hvOrderStatus(id, st) { await hvApi("/api/orders/" + id + "/status", { method: "PATCH", body: JSON.stringify({ status: st }) }); loadPharmacyLive(); }
+        async function hvOrderStatus(id, st) { await hvApi("/api/orders/" + id + "/status", { method: "PATCH", body: JSON.stringify({ status: st }) }); await loadPharmacyLive(); }
         function hvNavRole(sel) {
             var role = sel.value; sel.value = "";
             if (!role) return;

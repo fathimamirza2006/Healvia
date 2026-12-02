@@ -1029,10 +1029,14 @@ def init_v2_database():
                      (4,"Vitamin D3",1,720),(4,"Ibuprofen 400mg",1,500),(4,"Omeprazole",1,15)]
             for st in stock:
                 c.execute("INSERT INTO medicine_inventory(pharmacy_id,medicine_name,available,quantity,updated_at) VALUES(?,?,?,?,?)", (*st, now))
-        # keep demo pharmacy account linked to the real GreenCare pharmacy record
+        # Keep demo records linked only to the demo pharmacy account.
         grow = c.execute("SELECT id FROM pharmacies WHERE name LIKE 'GreenCare%' ORDER BY id LIMIT 1").fetchone()
         if grow:
-            c.execute("UPDATE users SET ref_id=?, org_name='GreenCare Pharmacy' WHERE role='pharmacy'", (grow[0],))
+            demo_account = c.execute(
+                "SELECT id FROM users WHERE role='pharmacy' AND lower(email)='pharmacy@example.com' ORDER BY id LIMIT 1"
+            ).fetchone()
+            if demo_account:
+                c.execute("UPDATE users SET ref_id=?,org_name='GreenCare Pharmacy' WHERE id=?", (grow[0], demo_account["id"]))
             c.execute("UPDATE orders SET pharmacy_id=? WHERE pharmacy_name LIKE 'GreenCare%'", (grow[0],))
         if not c.execute("SELECT COUNT(*) FROM health_records").fetchone()[0]:
             pid = c.execute("SELECT id FROM users WHERE email='patient@example.com'").fetchone()[0]
@@ -1606,7 +1610,11 @@ def api_orders():
         return jsonify({"success": True, "message": "Order placed. The pharmacy has been notified."})
     q = "SELECT * FROM orders"; args = []
     if u["role"] == "patient": q += " WHERE patient_name=?"; args = [u["name"]]
-    elif u["role"] == "pharmacy" and u.get("ref_id"): q += " WHERE pharmacy_id=?"; args = [u["ref_id"]]
+    elif u["role"] == "pharmacy":
+        if u.get("ref_id"):
+            q += " WHERE pharmacy_id=?"; args = [u["ref_id"]]
+        else:
+            q += " WHERE 1=0"
     rows = c.execute(q + " ORDER BY id DESC", args).fetchall(); conn.close()
     return jsonify({"success": True, "orders": [dict(r) for r in rows]})
 
@@ -2240,6 +2248,44 @@ def init_extra():
             conn.execute(f"ALTER TABLE {t} ADD COLUMN {col}")
         except sqlite3.OperationalError:
             pass
+    # Older startup code linked every pharmacy account to GreenCare's demo row.
+    # Repair those accounts even when demo mode has since been switched off.
+    demo_account = conn.execute(
+        "SELECT id FROM users WHERE role='pharmacy' AND lower(email)='pharmacy@example.com' ORDER BY id LIMIT 1"
+    ).fetchone()
+    demo_pharmacy = conn.execute(
+        "SELECT id FROM pharmacies WHERE lower(trim(name)) LIKE 'greencare%' ORDER BY id LIMIT 1"
+    ).fetchone()
+    if demo_pharmacy:
+        demo_user_id = demo_account["id"] if demo_account else None
+        other_accounts = conn.execute(
+            "SELECT id,name,phone,org_name FROM users WHERE role='pharmacy' "
+            "AND ref_id=? AND (? IS NULL OR id<>?) ORDER BY id",
+            (demo_pharmacy["id"], demo_user_id, demo_user_id),
+        ).fetchall()
+        for account in other_accounts:
+            pharmacy = conn.execute(
+                "SELECT p.id,p.name FROM pharmacies p WHERE p.id<>? "
+                "AND lower(trim(COALESCE(p.owner_name,'')))=lower(trim(?)) "
+                "AND (trim(COALESCE(p.phone,''))='' OR trim(COALESCE(p.phone,''))=trim(COALESCE(?,''))) "
+                "AND NOT EXISTS (SELECT 1 FROM users u WHERE u.role='pharmacy' AND u.id<>? AND u.ref_id=p.id) "
+                "ORDER BY p.id LIMIT 1",
+                (demo_pharmacy["id"], account["name"], account["phone"], account["id"]),
+            ).fetchone()
+            if pharmacy:
+                pharmacy_id, pharmacy_name = pharmacy["id"], pharmacy["name"]
+            else:
+                pharmacy_name = (account["org_name"] or account["name"] or "Pharmacy").strip()
+                if pharmacy_name.casefold() == "greencare pharmacy":
+                    pharmacy_name = (account["name"] or "Pharmacy").strip()
+                pharmacy_id = conn.execute(
+                    "INSERT INTO pharmacies(name,owner_name,phone,address,created_at) VALUES(?,?,?,?,?)",
+                    (pharmacy_name, account["name"], account["phone"] or "", "", datetime.now().isoformat(timespec="seconds")),
+                ).lastrowid
+            conn.execute("UPDATE users SET ref_id=?,org_name=? WHERE id=?", (pharmacy_id, pharmacy_name, account["id"]))
+        if demo_user_id:
+            conn.execute("UPDATE users SET ref_id=?,org_name='GreenCare Pharmacy' WHERE id=?", (demo_pharmacy["id"], demo_user_id))
+        conn.execute("UPDATE orders SET pharmacy_id=? WHERE pharmacy_name LIKE 'GreenCare%'", (demo_pharmacy["id"],))
     pending_pharmacy_accounts = conn.execute(
         "SELECT id,name,phone,org_name FROM users WHERE role='pharmacy' AND (ref_id IS NULL OR ref_id=0)"
     ).fetchall()
