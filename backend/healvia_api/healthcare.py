@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import generate_password_hash
@@ -27,6 +27,7 @@ from .models import (
     Hospital,
     MedicineInventory,
     Notification,
+    NotificationUserState,
     Order,
     Pharmacy,
     Scheme,
@@ -175,6 +176,7 @@ def _appointment_payload(appointment: Appointment) -> dict[str, object]:
     return {
         "id": appointment.id,
         "patient_id": appointment.patient_id,
+        "patient_code": f"HV-P-{appointment.patient_id:06d}" if appointment.patient_id is not None else None,
         "patient_name": appointment.patient_name,
         "doctor_name": appointment.doctor_name,
         "hospital": appointment.hospital,
@@ -1079,6 +1081,7 @@ def list_health_records(
             {
                 "id": row.id,
                 "patient_id": row.patient_id,
+                "patient_code": f"HV-P-{row.patient_id:06d}" if row.patient_id is not None else None,
                 "patient_name": row.patient_name,
                 "title": row.title,
                 "record_type": row.record_type,
@@ -1103,8 +1106,11 @@ def list_hospital_record_patients(
             func.lower(func.trim(Appointment.hospital)) == organization,
             or_(
                 Appointment.patient_id == User.id,
-                func.lower(func.trim(Appointment.patient_name))
-                == func.lower(func.trim(User.name)),
+                and_(
+                    Appointment.patient_id.is_(None),
+                    func.lower(func.trim(Appointment.patient_name))
+                    == func.lower(func.trim(User.name)),
+                ),
             ),
         )
         .exists()
@@ -1125,7 +1131,14 @@ def list_hospital_record_patients(
     ).all()
     return {
         "success": True,
-        "patients": [{"id": patient.id, "name": patient.name} for patient in patients],
+        "patients": [
+            {
+                "id": patient.id,
+                "name": patient.name,
+                "patient_code": f"HV-P-{patient.id:06d}",
+            }
+            for patient in patients
+        ],
     }
 
 
@@ -1151,8 +1164,11 @@ def create_health_record(
             func.lower(func.trim(Appointment.hospital)) == organization.lower(),
             or_(
                 Appointment.patient_id == patient.id,
-                func.lower(func.trim(Appointment.patient_name))
-                == func.lower(func.trim(patient.name)),
+                and_(
+                    Appointment.patient_id.is_(None),
+                    func.lower(func.trim(Appointment.patient_name))
+                    == func.lower(func.trim(patient.name)),
+                ),
             ),
         )
         .limit(1)
@@ -1197,26 +1213,59 @@ def create_health_record(
 def list_notifications(
     user: AuthenticatedUser,
     db: DatabaseSession,
+    all_history: bool = Query(default=False, alias="all"),
 ) -> dict[str, object]:
     query = select(Notification)
     if user.role != "admin":
-        query = query.where(
-            or_(
-                Notification.target_role.in_(
-                    ["all", "", user.role]
-                    + (["user", "patient"] if user.role == "patient" else [])
-                ),
-                Notification.target_user_id == user.id,
+        audience = [
+            Notification.target_role.is_(None),
+            Notification.target_role.in_(["all", ""]),
+            Notification.target_user_id == user.id,
+        ]
+        if user.role == "patient":
+            audience.append(Notification.target_role.in_(["user", "patient"]))
+        elif user.role == "hospital":
+            audience.append(
                 (Notification.target_role == "hospital")
-                & (
+                & or_(
+                    Notification.target_org.is_(None),
+                    func.trim(Notification.target_org) == "",
                     func.lower(func.trim(Notification.target_org))
-                    == (user.org_name or "").strip().lower()
-                ),
-                (Notification.target_role == "pharmacy")
-                & (Notification.target_ref == user.ref_id),
+                    == (user.org_name or "").strip().lower(),
+                )
             )
+        elif user.role == "pharmacy":
+            audience.append(
+                (Notification.target_role == "pharmacy")
+                & or_(
+                    Notification.target_ref.is_(None),
+                    Notification.target_ref == user.ref_id,
+                )
+            )
+        query = query.where(
+            or_(*audience)
         )
-    rows = db.scalars(query.order_by(Notification.id.desc()).limit(100)).all()
+    ordered_query = query.order_by(Notification.id.desc())
+    if not all_history:
+        ordered_query = ordered_query.limit(100)
+    rows = db.scalars(ordered_query).all()
+    states = {
+        state.notification_id: state.status
+        for state in db.scalars(
+            select(NotificationUserState).where(
+                NotificationUserState.user_id == user.id,
+                NotificationUserState.status == "Dismissed",
+            )
+        ).all()
+    }
+    visible_rows = [row for row in rows if states.get(row.id) != "Dismissed"]
+    state_rows = db.scalars(
+        select(NotificationUserState).where(
+            NotificationUserState.user_id == user.id,
+            NotificationUserState.notification_id.in_([row.id for row in visible_rows]),
+        )
+    ).all() if visible_rows else []
+    read_states = {state.notification_id: state.status for state in state_rows}
     return {
         "success": True,
         "notifications": [
@@ -1226,9 +1275,9 @@ def list_notifications(
                 "message": row.message,
                 "type": row.type,
                 "date": row.date,
-                "status": row.status,
+                "status": read_states.get(row.id, "Unread"),
             }
-            for row in rows
+            for row in visible_rows
         ],
     }
 
@@ -1252,33 +1301,60 @@ def create_notification(
     return {"success": True}
 
 
+def _notification_is_visible(notification: Notification, user: User) -> bool:
+    if user.role == "admin":
+        return True
+    role_visible = notification.target_role in {None, "", "all"}
+    if user.role == "patient" and notification.target_role in {"user", "patient"}:
+        role_visible = True
+    if user.role == "hospital" and notification.target_role == "hospital":
+        target_org = (notification.target_org or "").strip()
+        role_visible = not target_org or target_org.casefold() == (user.org_name or "").strip().casefold()
+    if user.role == "pharmacy" and notification.target_role == "pharmacy":
+        role_visible = notification.target_ref is None or notification.target_ref == user.ref_id
+    return role_visible or notification.target_user_id == user.id
+
+
+def _set_notification_state(
+    notification_id: int, status: str, user: User, db: Session
+) -> dict[str, bool]:
+    notification = db.get(Notification, notification_id)
+    if notification is None:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    if not _notification_is_visible(notification, user):
+        raise HTTPException(status_code=403, detail="You cannot update this notification.")
+    state = db.get(NotificationUserState, (notification_id, user.id))
+    if state is None:
+        state = NotificationUserState(
+            notification_id=notification_id,
+            user_id=user.id,
+            status=status,
+            updated_at=_now(),
+        )
+        db.add(state)
+    else:
+        state.status = status
+        state.updated_at = _now()
+    db.commit()
+    return {"success": True}
+
+
 @router.patch("/notifications/{notification_id}/read")
 def mark_notification_read(
     notification_id: int,
     user: AuthenticatedUser,
     db: DatabaseSession,
 ) -> dict[str, bool]:
-    notification = db.get(Notification, notification_id)
-    if notification is None:
-        raise HTTPException(status_code=404, detail="Notification not found.")
-    if user.role != "admin" and not (
-        notification.target_role
-        in {"all", "", user.role, *(("user", "patient") if user.role == "patient" else ())}
-        or notification.target_user_id == user.id
-        or (
-            notification.target_role == "hospital"
-            and (notification.target_org or "").strip().casefold()
-            == (user.org_name or "").strip().casefold()
-        )
-        or (
-            notification.target_role == "pharmacy"
-            and notification.target_ref == user.ref_id
-        )
-    ):
-        raise HTTPException(status_code=403, detail="You cannot update this notification.")
-    notification.status = "Read"
-    db.commit()
-    return {"success": True}
+    return _set_notification_state(notification_id, "Read", user, db)
+
+
+@router.delete("/notifications/{notification_id}")
+def dismiss_notification(
+    notification_id: int,
+    user: AuthenticatedUser,
+    db: DatabaseSession,
+) -> dict[str, bool]:
+    return _set_notification_state(notification_id, "Dismissed", user, db)
 
 
 @router.get("/support")

@@ -4,6 +4,7 @@ import {
   changePassword,
   createUser,
   deleteUser,
+  dismissNotification,
   createAppointment,
   createDoctor,
   createHealthRecord,
@@ -132,7 +133,7 @@ function dashboardTabs(role: HealviaUser['role']): { id: Tab; label: string }[] 
   if (role === 'hospital') {
     return [
       { id: 'appointments', label: 'Appointments' },
-      { id: 'health-records', label: 'Patient records' },
+      { id: 'health-records', label: '🗂️ Patient records' },
       { id: 'directory', label: 'Doctors' },
       { id: 'notifications', label: 'Notifications' },
       { id: 'support', label: 'Support' },
@@ -215,6 +216,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
   const [healthRecords, setHealthRecords] = useState<{
     id: number
     patient_id: number | null
+    patient_code: string | null
     patient_name: string | null
     title: string | null
     record_type: string | null
@@ -222,7 +224,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
     notes: string | null
     hospital: string | null
   }[]>([])
-  const [healthRecordPatients, setHealthRecordPatients] = useState<{ id: number; name: string }[]>([])
+  const [healthRecordPatients, setHealthRecordPatients] = useState<{ id: number; name: string; patient_code: string }[]>([])
   const [schemes, setSchemes] = useState<{
     id: number
     name: string | null
@@ -761,6 +763,16 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
       setNotifications((current) => current.map((item) => item.id === id ? { ...item, status: 'Read' } : item))
     } catch (requestError: unknown) {
       setError(requestError instanceof Error ? requestError.message : 'Notification could not be updated.')
+    }
+  }
+
+  async function dismissNotice(id: number) {
+    setError('')
+    try {
+      await dismissNotification(id)
+      setNotifications((current) => current.filter((item) => item.id !== id))
+    } catch (requestError: unknown) {
+      setError(requestError instanceof Error ? requestError.message : 'Notification could not be dismissed.')
     }
   }
 
@@ -1361,7 +1373,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
                 Patient
                 <select required value={recordForm.patient_id || ''} onChange={(event) => setRecordForm({ ...recordForm, patient_id: Number(event.target.value) })}>
                   <option value="" disabled>Select a patient</option>
-                  {healthRecordPatients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name}</option>)}
+                  {healthRecordPatients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name} · {patient.patient_code}</option>)}
                 </select>
               </label>
               <label>
@@ -1388,7 +1400,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
             {healthRecords.map((record) => (
               <article className="result-card" key={record.id}>
                 <div>
-                  {user.role === 'hospital' && <h3>{record.patient_name || 'Patient'}</h3>}
+                  {user.role === 'hospital' && <h3>{record.patient_name || 'Patient'}{record.patient_code ? ` · ${record.patient_code}` : ''}</h3>}
                   <h3>{record.title || 'Health record'}</h3>
                   <p>{record.record_type || 'Record'} - {formatDate(record.date)}</p>
                   {user.role === 'patient' && <p>Entered by {record.hospital || 'your care provider'}</p>}
@@ -1440,6 +1452,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
       {activeTab === 'notifications' && (
         <div className="dashboard-panel">
           <h2>Notifications</h2>
+          <p>Reading clears the unread status. Dismissed notifications are hidden from your inbox but are not deleted from Healvia.</p>
           {user.role === 'admin' && (
             <form className="dashboard-form" onSubmit={(event) => void addNotification(event)}>
               <label>
@@ -1473,6 +1486,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
                 {notification.status !== 'Read' && (
                   <button className="button button-secondary" type="button" onClick={() => void markRead(notification.id)}>Mark as read</button>
                 )}
+                <button className="button button-secondary" type="button" onClick={() => void dismissNotice(notification.id)}>Dismiss</button>
               </article>
             ))}
             {!notifications.length && !loading && <p>No notifications yet.</p>}
@@ -1483,6 +1497,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
       {activeTab === 'profile' && (
         <div className="dashboard-panel">
           <h2>Profile and account security</h2>
+          {user.role === 'patient' && user.patient_code && <p className="dashboard-note"><strong>Your Patient ID:</strong> {user.patient_code}. Share this ID with your care provider so they can identify your records correctly.</p>}
           <form className="dashboard-form" onSubmit={(event) => void saveProfile(event)}>
             <label>
               Name
@@ -1700,7 +1715,7 @@ function Dashboard({ user, onUserUpdated, onSignOut, signingOut, initialTab }: P
               <article className="result-card" key={appointment.id}>
                 <div>
                   <h3>{appointment.doctor_name || 'Appointment'} · {appointment.status}</h3>
-                  <p>{appointment.patient_name || user.name} · {appointment.hospital || 'Hospital not specified'}</p>
+                  <p>{appointment.patient_name || user.name}{appointment.patient_code ? ` · ${appointment.patient_code}` : ''} · {appointment.hospital || 'Hospital not specified'}</p>
                   <p>{formatDate(appointment.date)} {appointment.time || ''}</p>
                   {appointment.reason && <p>{appointment.reason}</p>}
                 </div>

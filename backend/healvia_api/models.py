@@ -176,6 +176,19 @@ class Notification(Base):
     target_ref: Mapped[int | None]
 
 
+class NotificationUserState(Base):
+    __tablename__ = "notification_user_states"
+
+    notification_id: Mapped[int] = mapped_column(
+        ForeignKey("notifications.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    updated_at: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class Scheme(Base):
     __tablename__ = "schemes"
 

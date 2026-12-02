@@ -934,6 +934,9 @@ def init_v2_database():
         hospital_org TEXT);
     CREATE TABLE IF NOT EXISTS notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, message TEXT,
         type TEXT, date TEXT, status TEXT DEFAULT 'Unread', target_role TEXT DEFAULT 'all', created_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS notification_user_states (
+        notification_id INTEGER NOT NULL, user_id INTEGER NOT NULL, status TEXT NOT NULL,
+        updated_at TEXT NOT NULL, PRIMARY KEY(notification_id,user_id));
     CREATE TABLE IF NOT EXISTS schemes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT,
         eligibility TEXT, created_at TEXT NOT NULL);
     """)
@@ -1074,7 +1077,11 @@ def is_google_admin_authorized(email, conn):
     )
 
 def public_user(u):
-    return {k: u.get(k) for k in ("id","name","email","phone","role","org_name","ref_id","status")} if u else None
+    if not u:
+        return None
+    result = {k: u.get(k) for k in ("id","name","email","phone","role","org_name","ref_id","status")}
+    result["patient_code"] = f"HV-P-{int(u['id']):06d}" if u.get("role") == "patient" and u.get("id") is not None else None
+    return result
 
 def require_role(*roles):
     def deco(fn):
@@ -1440,7 +1447,12 @@ def api_appointments():
     if u["role"] == "patient": q += " WHERE patient_id=? OR patient_name=?"; args = [u["id"], u["name"]]
     elif u["role"] == "hospital": q += " WHERE lower(hospital)=lower(?)"; args = [u.get("org_name") or ""]
     rows = c.execute(q + " ORDER BY date DESC, id DESC", args).fetchall(); conn.close()
-    return jsonify({"success": True, "appointments": [dict(r) for r in rows]})
+    appointments = []
+    for row in rows:
+        appointment = dict(row)
+        appointment["patient_code"] = f"HV-P-{int(appointment['patient_id']):06d}" if appointment.get("patient_id") is not None else None
+        appointments.append(appointment)
+    return jsonify({"success": True, "appointments": appointments})
 
 @app.route("/api/appointments/<int:aid>/status", methods=["PATCH"])
 @require_role("hospital")
@@ -1509,7 +1521,7 @@ def api_record_patients():
         (u.get("org_name") or "", u.get("org_name") or ""),
     ).fetchall()
     conn.close()
-    return jsonify({"success": True, "patients": [dict(row) for row in rows]})
+    return jsonify({"success": True, "patients": [dict(row, patient_code=f"HV-P-{int(row['id']):06d}") for row in rows]})
 
 @app.route("/api/records", methods=["GET","POST"])
 @require_role()
@@ -1549,7 +1561,12 @@ def api_records():
     if u["role"] == "patient": q += " WHERE patient_id=? OR (patient_id IS NULL AND patient_name=?)"; args = [u["id"], u["name"]]
     elif u["role"] == "hospital": q += " WHERE lower(trim(COALESCE(hospital_org,'')))=lower(trim(?))"; args = [u.get("org_name") or ""]
     rows = c.execute(q + " ORDER BY id DESC", args).fetchall(); conn.close()
-    return jsonify({"success": True, "records": [dict(r) for r in rows]})
+    records = []
+    for row in rows:
+        record = dict(row)
+        record["patient_code"] = f"HV-P-{int(record['patient_id']):06d}" if record.get("patient_id") is not None else None
+        records.append(record)
+    return jsonify({"success": True, "records": records})
 
 @app.route("/api/notifications", methods=["GET","POST"])
 @require_role()
@@ -1563,15 +1580,74 @@ def api_notifications():
             conn.close(); return jsonify({"success": False, "message": "Title is required."}), 400
         conn.close(); notify(d["title"], d.get("message", ""), d.get("type", "Info"), role=d.get("target_role") or "all")
         return jsonify({"success": True})
+    base = ("SELECT n.*, COALESCE(s.status,'Unread') AS inbox_status FROM notifications n "
+            "LEFT JOIN notification_user_states s ON s.notification_id=n.id AND s.user_id=? ")
     if u["role"] == "admin":
-        rows = c.execute("SELECT * FROM notifications ORDER BY id DESC LIMIT 100").fetchall()
+        rows = c.execute(base + "WHERE s.status IS NULL OR s.status!='Dismissed' ORDER BY n.id DESC" +
+                         ("" if request.args.get("all", "").lower() == "true" else " LIMIT 100"), (u["id"],)).fetchall()
     else:
-        rows = c.execute("SELECT * FROM notifications WHERE target_role IN ('all','') OR target_role IS NULL OR target_user_id=? "
-                         "OR (target_role='hospital' AND lower(trim(COALESCE(target_org,'')))=lower(trim(COALESCE(?,'')))) "
-                         "OR (target_role='pharmacy' AND target_ref=?) ORDER BY id DESC LIMIT 100",
-                         (u["id"], u.get("org_name"), u.get("ref_id"))).fetchall()
+        visibility = ["n.target_role IN ('all','')", "n.target_role IS NULL", "n.target_user_id=?"]
+        params = [u["id"], u["id"]]
+        if u["role"] == "patient":
+            visibility.append("n.target_role IN ('user','patient')")
+        elif u["role"] == "hospital":
+            visibility.append("(n.target_role='hospital' AND (n.target_org IS NULL OR trim(n.target_org)='' OR lower(trim(n.target_org))=lower(trim(?))))")
+            params.append(u.get("org_name") or "")
+        elif u["role"] == "pharmacy":
+            visibility.append("(n.target_role='pharmacy' AND (n.target_ref IS NULL OR n.target_ref=?))")
+            params.append(u.get("ref_id"))
+        rows = c.execute(base +
+                         "WHERE (" + " OR ".join(visibility) + ") "
+                         "AND (s.status IS NULL OR s.status!='Dismissed') ORDER BY n.id DESC" +
+                         ("" if request.args.get("all", "").lower() == "true" else " LIMIT 100"),
+                         params).fetchall()
     conn.close()
-    return jsonify({"success": True, "notifications": [dict(r) for r in rows]})
+    notifications = []
+    for row in rows:
+        notification = dict(row)
+        notification["status"] = notification.pop("inbox_status")
+        notifications.append(notification)
+    return jsonify({"success": True, "notifications": notifications})
+
+def _notification_visible_to_user(notification, user):
+    if user["role"] == "admin":
+        return True
+    target_role = notification["target_role"]
+    role_visible = target_role in (None, "", "all")
+    if user["role"] == "patient" and target_role in ("user", "patient"):
+        role_visible = True
+    if user["role"] == "hospital" and target_role == "hospital":
+        target_org = (notification["target_org"] or "").strip()
+        role_visible = not target_org or target_org.casefold() == (user.get("org_name") or "").strip().casefold()
+    if user["role"] == "pharmacy" and target_role == "pharmacy":
+        role_visible = notification["target_ref"] is None or notification["target_ref"] == user.get("ref_id")
+    return bool(role_visible or notification["target_user_id"] == user["id"])
+
+def _set_notification_user_state(notification_id, status):
+    user = current_user()
+    conn = get_db(); c = conn.cursor()
+    notification = c.execute("SELECT * FROM notifications WHERE id=?", (notification_id,)).fetchone()
+    if not notification:
+        conn.close(); return jsonify({"success": False, "message": "Notification not found."}), 404
+    if not _notification_visible_to_user(notification, user):
+        conn.close(); return jsonify({"success": False, "message": "You cannot update this notification."}), 403
+    c.execute(
+        "INSERT INTO notification_user_states(notification_id,user_id,status,updated_at) VALUES(?,?,?,?) "
+        "ON CONFLICT(notification_id,user_id) DO UPDATE SET status=excluded.status,updated_at=excluded.updated_at",
+        (notification_id, user["id"], status, datetime.now().isoformat(timespec="seconds")),
+    )
+    conn.commit(); conn.close()
+    return jsonify({"success": True})
+
+@app.route("/api/notifications/<int:notification_id>/read", methods=["PATCH"])
+@require_role()
+def api_notification_read(notification_id):
+    return _set_notification_user_state(notification_id, "Read")
+
+@app.route("/api/notifications/<int:notification_id>", methods=["DELETE"])
+@require_role()
+def api_notification_dismiss(notification_id):
+    return _set_notification_user_state(notification_id, "Dismissed")
 
 @app.route("/api/schemes", methods=["GET","POST"])
 @require_role()

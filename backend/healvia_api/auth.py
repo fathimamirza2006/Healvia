@@ -49,6 +49,7 @@ def public_user(user: User | None) -> dict[str, object] | None:
         return None
     return {
         "id": user.id,
+        "patient_code": f"HV-P-{user.id:06d}" if user.role == "patient" else None,
         "name": user.name,
         "email": user.email,
         "phone": user.phone,

@@ -1,5 +1,6 @@
 export type HealviaUser = {
   id: number
+  patient_code?: string | null
   name: string
   email: string
   phone: string | null
@@ -84,6 +85,7 @@ export type MedicineResult = {
 export type Appointment = {
   id: number
   patient_id: number | null
+  patient_code: string | null
   patient_name: string | null
   doctor_name: string | null
   hospital: string | null
@@ -459,12 +461,18 @@ export function getNotifications() {
       date: string | null
       status: string | null
     }[]
-  }>('/api/notifications')
+  }>('/api/notifications?all=true')
 }
 
 export function markNotificationRead(id: number) {
   return request<{ success: true }>(`/api/notifications/${id}/read`, {
     method: 'PATCH',
+  })
+}
+
+export function dismissNotification(id: number) {
+  return request<{ success: true }>(`/api/notifications/${id}`, {
+    method: 'DELETE',
   })
 }
 
@@ -497,14 +505,14 @@ export function createScheme(details: { name: string; description: string; eligi
 export function getHealthRecords() {
   return request<{
     success: true
-    records: { id: number; patient_id: number | null; patient_name: string | null; title: string | null; record_type: string | null; date: string | null; notes: string | null; hospital: string | null }[]
+    records: { id: number; patient_id: number | null; patient_code: string | null; patient_name: string | null; title: string | null; record_type: string | null; date: string | null; notes: string | null; hospital: string | null }[]
   }>('/api/records')
 }
 
 export function getHealthRecordPatients() {
   return request<{
     success: true
-    patients: { id: number; name: string }[]
+    patients: { id: number; name: string; patient_code: string }[]
   }>('/api/records/patients')
 }
 

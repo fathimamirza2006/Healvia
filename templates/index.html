@@ -2167,7 +2167,7 @@
                 <a onclick="showPage('hospital')">📅 Appointments</a>
                 <a onclick="showPage('hospital')">👨‍⚕️ Doctors</a>
                 <a onclick="showPage('hospital')">👥 Patients</a>
-                <a onclick="showPage('hospital')">Patient Records</a>
+                <a onclick="showPage('hospital')">🗂️ Patient Records</a>
                 <a onclick="showPage('hospital')">🏥 Hospital Profile</a>
                 <a onclick="showPage('medicine')">📦 Inventory</a>
                 <a onclick="showPage('admin')">📊 Reports</a>
@@ -8456,6 +8456,8 @@
         /* ---------- PATIENT ---------- */
         async function loadPatientLive() {
             var box = document.getElementById("livePatient"); if (!box || !HV_USER) return;
+            var patientIdentity = document.querySelector("#sp-patient .davatar > div:last-child");
+            if (patientIdentity) patientIdentity.innerHTML = hvEsc(HV_USER.name) + "<small>Patient · " + hvEsc(HV_USER.patient_code || "ID unavailable") + "</small>";
             var gt = document.querySelector("#sp-patient .dtitle"); if (gt) gt.textContent = "Good Morning, " + HV_USER.name.split(" ")[0] + "! 👋";
             try {
                 var doc = await hvApi("/api/doctors"), ap = await hvApi("/api/appointments"), rec = await hvApi("/api/records"), ph = await hvApi("/api/pharmacies"), od = await hvApi("/api/orders");
@@ -8549,7 +8551,7 @@
         hvHandleGoogleAuthReturn();
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
-    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=9";document.body.appendChild(x);})();</script>
+    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=12";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=6";document.body.appendChild(y);})();</script>
     <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>
