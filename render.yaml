@@ -21,6 +21,12 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: HEALVIA_SUPPORT_AI_ENABLED
+        value: "true"
+      - key: GEMINI_SUPPORT_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_SUPPORT_FALLBACK_MODEL
+        value: gemini-3.5-flash-lite
     # The free plan has NO permanent disk: the SQLite file resets when the service restarts.
     # For permanent data use a paid plan, uncomment the lines below, and set DATABASE_PATH=/var/data/ruralcare.db
     # disk:

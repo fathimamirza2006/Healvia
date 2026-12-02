@@ -2377,6 +2377,30 @@ def _support_ai_configured():
     return SUPPORT_AI_ENABLED and gemini_client is not None
 
 
+def _support_ai_failure_message(error):
+    detail = str(error).casefold()
+    response = getattr(error, "response", None)
+    status = getattr(error, "code", None) or getattr(response, "status_code", None)
+    status = str(status).casefold()
+    if any(term in detail for term in ("429", "resource_exhausted", "quota", "rate limit")):
+        return "Gemini's usage limit was reached. Check the Google AI Studio project's quota and billing, then try again."
+    if any(term in detail for term in ("401", "api key not valid", "invalid api key", "unauthenticated")):
+        return "Google rejected the Gemini API key. Check GEMINI_API_KEY in the server environment."
+    if any(term in detail for term in ("403", "permission_denied", "permission denied", "billing")):
+        return "Google denied this Gemini request. Check the API key permissions, project access, and billing status."
+    if any(term in detail for term in ("404", "not_found", "model not found")):
+        return "The configured Gemini model is unavailable. Check GEMINI_SUPPORT_MODEL in the server environment."
+    if any(term in detail for term in ("deadline_exceeded", "timed out", "timeout")) or status in ("504", "deadline_exceeded"):
+        return "The Gemini request timed out. Check the server's internet connection and try again."
+    if any(term in detail for term in ("unavailable", "service unavailable", "internal error")) or status in ("500", "502", "503", "unavailable", "internal"):
+        return "Gemini is temporarily unavailable. Wait a moment and try again."
+    if any(term in detail for term in ("connectionerror", "connecterror", "ssl", "dns", "name or service not known")):
+        return "The server could not connect to Gemini. Check its internet and DNS access, then try again."
+    if status in ("400", "invalid_argument"):
+        return "Google rejected the Gemini request format. Check the configured model and request settings."
+    return "The Gemini service could not complete the request. Check the server logs for the provider error, then try again."
+
+
 @app.route("/api/support/assistant", methods=["GET", "POST"])
 @require_role()
 def api_support_assistant():
@@ -2444,16 +2468,35 @@ def api_support_assistant():
         + question
     )
     try:
-        response = gemini_client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=prompt,
-            config={"temperature": 0.1, "max_output_tokens": 350},
-        )
-    except Exception:
+        model = os.getenv("GEMINI_SUPPORT_MODEL", "gemini-3.8-flash")
+        fallback_model = os.getenv("GEMINI_SUPPORT_FALLBACK_MODEL", "gemini-3.5-flash-lite")
+        try:
+            response = gemini_client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config={"temperature": 0.1, "max_output_tokens": 350},
+            )
+        except Exception as primary_error:
+            error_code = str(getattr(primary_error, "code", ""))
+            error_detail = str(primary_error).casefold()
+            overloaded = error_code == "503" or "503 unavailable" in error_detail or "high demand" in error_detail
+            if not overloaded or fallback_model == model:
+                raise
+            app.logger.warning(
+                "Gemini model %s is overloaded; retrying the support request with %s.",
+                model,
+                fallback_model,
+            )
+            response = gemini_client.models.generate_content(
+                model=fallback_model,
+                contents=prompt,
+                config={"temperature": 0.1, "max_output_tokens": 350},
+            )
+    except Exception as error:
         app.logger.exception("Healvia support assistant provider request failed")
         return jsonify({
             "success": False,
-            "message": "The AI assistant is temporarily unavailable. Please use Contact Support to create a ticket.",
+            "message": _support_ai_failure_message(error),
         }), 502
 
     try:
