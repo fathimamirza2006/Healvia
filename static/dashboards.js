@@ -6,6 +6,7 @@
   var css = document.createElement("style");
   css.textContent = ".sec-mode>*:not(.sec-box){display:none!important}.sec-box:empty{display:none}.sec-box .bar{height:14px;border-radius:7px;background:#16a06b;margin:4px 0}.sec-box .bl{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}.sec-box details{border-bottom:1px solid #dce9e2;padding:10px 0}.sec-box summary{cursor:pointer;font-weight:700}.sec-box .kv{display:grid;grid-template-columns:140px 1fr;gap:6px;margin:6px 0}.mapfind{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.mapfind input{flex:1;min-width:200px}.sec-box .note{padding:10px 12px;border-radius:10px;background:#eef7f2;margin:8px 0;font-size:13px}";
   css.textContent += ".pharmacy-box{flex-wrap:wrap}.pharmacy-box>input,.pharmacy-box>select{flex:1 1 170px;min-width:150px}.pharmacy-box>button{flex:0 0 auto}#hvToasts{position:fixed;right:18px;bottom:18px;z-index:99999;display:flex;flex-direction:column;gap:10px;max-width:340px}.hv-toast{background:#fff;border:1px solid #dce9e2;border-left:5px solid #16a06b;border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px #0003;font-size:13px;animation:hvin .3s}.hv-toast b{display:block;margin-bottom:3px}@keyframes hvin{from{transform:translateY(20px);opacity:0}}.hv-banner{background:#b42318;color:#fff;padding:10px 16px;text-align:center;font-weight:700;position:sticky;top:0;z-index:99999}.nearby-dashboard-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #eef4f0}.nearby-dashboard-row:last-child{border:0}.nearby-dashboard-row>div:first-child{flex:1;min-width:0}.nearby-dashboard-row small{display:block;color:#667085;margin-top:4px}.nearby-dashboard-actions{display:flex;gap:7px;flex-wrap:wrap}.nearby-dashboard-actions a,.nearby-dashboard-actions button{font:inherit;font-size:12px;text-decoration:none;padding:7px 10px;border-radius:8px;cursor:pointer}.nearby-dashboard-actions a{color:#0b7a55;border:1px solid #dce9e2;background:#fff}.nearby-dashboard-actions button{color:#fff;border:1px solid #0b7a55;background:#0b7a55}.dbell{border:0;background:transparent;padding:8px 10px;border-radius:10px;cursor:pointer;line-height:1}.dbell:hover,.dbell:focus-visible{background:#e8f5ee;outline:2px solid #16a06b;outline-offset:1px}.hv-notif-actions{display:flex;gap:8px;flex-wrap:wrap}.hv-notif-actions button{font:inherit;font-size:12px;font-weight:700;padding:8px 13px;border-radius:9px;cursor:pointer;transition:background .15s,transform .15s}.hv-notif-actions button:hover{transform:translateY(-1px)}.hv-notif-read{color:#087a55;background:#e8f6ef;border:1px solid #b9e5cf}.hv-notif-read:hover{background:#d8f0e3}.hv-notif-dismiss{color:#59665f;background:#fff;border:1px solid #dce5df}.hv-notif-dismiss:hover{background:#f3f6f4}.hv-settings-intro{color:#667085;margin:4px 0 16px}.hv-settings-group{border-top:1px solid #e6eee9;padding-top:14px;margin-top:14px}.hv-settings-group h4{margin:0 0 6px;color:#143d30}.hv-settings-group p{margin:4px 0;color:#667085;font-size:13px}.hv-settings-label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#748078;font-weight:800;margin-bottom:10px}.hv-ai-consent{display:flex;align-items:flex-start;gap:10px;line-height:1.5}.hv-ai-consent input[type=checkbox]{width:18px;min-width:18px;height:18px;flex:0 0 18px;margin:2px 0 0;padding:0;accent-color:#0b7a55}";
+  css.textContent += ".hv-hs-heading{display:flex;align-items:center;gap:15px;margin:8px 0 18px}.hv-hs-mark{font-size:32px;color:#087a55}.hv-hs-heading h2{margin:0}.hv-hs-heading p{margin:4px 0;color:#667085}.hv-hs-layout{display:grid;grid-template-columns:minmax(190px,230px) minmax(0,1fr);gap:18px;background:#fff;border:1px solid #e5eee9;border-radius:16px;padding:12px}.hv-hs-nav{position:static!important;top:auto!important;z-index:auto!important;width:auto!important;display:block;background:#f0f7f4!important;box-shadow:none!important;border:0!important;padding:10px!important;gap:0}.hv-hs-nav button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:12px;border-radius:9px;margin:2px 0;font:inherit;cursor:pointer;color:#34443c}.hv-hs-nav button:hover{background:#e1f2eb}.hv-hs-nav button.active{background:#d0f1e5;color:#075c40;font-weight:700;border-left:4px solid #087a55}.hv-hs-panel{padding:10px 12px;min-width:0}.hv-hs-panel[hidden]{display:none}.hv-hs-panel h3{margin:4px 0 14px}.hv-hs-panel .kv{display:grid;grid-template-columns:minmax(130px,180px) 1fr;gap:10px;padding:9px 0;border-bottom:1px solid #eef2ef}.hv-hs-panel .dcard{box-shadow:none;padding:0}.hv-hs-panel .note{margin-top:14px}.hv-hs-panel .dtable{width:100%}.hv-hospital-profile-form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.hv-hospital-profile-form label{display:block;font-size:12px;font-weight:700;color:#34443c}.hv-hospital-profile-form input{width:100%;margin-top:6px;background:#fff}.hv-hospital-profile-form .wide{grid-column:1/-1}.hv-hospital-profile-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.hv-hospital-profile-actions .note{margin:0}@media(max-width:760px){.hv-hs-layout{grid-template-columns:1fr}.hv-hs-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}.hv-hs-nav button{font-size:12px;padding:10px}.hv-hs-panel{padding:8px 4px}.hv-hospital-profile-form{grid-template-columns:1fr}.hv-hospital-profile-form .wide{grid-column:auto}}";
   document.head.appendChild(css);
 
   var cur = { admin: "dash", patient: "dash", hospital: "dash" };
@@ -21,6 +22,31 @@
   var pwCard = card("🔒 Change password", form(inp("cpOld", "Current password", "password") + inp("cpNew", "New password (6+ characters)", "password"), "Change password", "dashChangePw()") + '<p id="cpMsg" class="note" style="display:none"></p>');
   var profCard = function () { var u = window.HV_USER || {}; return card("👤 My profile", '<div class="kv"><b>Email</b><span>' + E(u.email) + '</span></div><div class="kv"><b>Role</b><span>' + E(u.role) + '</span></div><div class="kv"><b>Organisation</b><span>' + E(u.org_name || "-") + "</span></div>" + form('<input id="pfName" placeholder="Name" value="' + E(u.name || "") + '"><input id="pfPhone" placeholder="Phone" type="tel" value="' + E(u.phone || "") + '">', "Save profile", "dashSaveProfile()") + '<p id="pfMsg" class="note" style="display:none"></p>'); };
   var settingsCard = function (role, extra) { var title = role === "admin" ? "Platform settings" : role === "hospital" ? "Hospital account settings" : "Account settings"; var scope = role === "admin" ? "Manage access to your admin account and platform messaging." : role === "hospital" ? "Keep your sign-in secure and review how hospital alerts reach your account." : "Keep your account secure and stay up to date with appointment and account alerts."; return card("⚙️ " + title, '<p class="hv-settings-intro">' + scope + '</p><div class="hv-settings-label">Security</div>' + pwCard + '<div class="hv-settings-group"><h4>Notifications</h4><p>New alerts appear in the bell menu and Messages. You can mark an alert as read or dismiss it from your inbox.</p></div>' + (role === "patient" ? '<div class="hv-settings-group"><h4>Appointments and health records</h4><p>Appointment updates are available in Messages. Your health records remain in Health Records.</p></div>' : '') + (extra || '')); };
+  var hospitalProfileFields = function (hospital, user) {
+    var name = hospital.name || user.org_name || user.name || "";
+    var location = hospital.location || "";
+    var email = hospital.email || user.email || "";
+    return '<div class="hv-hospital-profile-form"><label for="hsHospitalName">Hospital name<input id="hsHospitalName" maxlength="160" required value="' + E(name) + '"></label><label for="hsHospitalLocation">Location / address<input id="hsHospitalLocation" maxlength="300" value="' + E(location) + '" placeholder="Enter hospital location"></label><label class="wide" for="hsHospitalEmail">Hospital contact email / Gmail<input id="hsHospitalEmail" type="email" maxlength="254" required value="' + E(email) + '" placeholder="name@gmail.com"></label></div><div class="hv-hospital-profile-actions"><button type="button" class="primary" onclick="dashSaveHospitalProfile()">Save Changes</button><p id="hsHospitalProfileResult" class="note" style="display:none"></p></div>';
+  };
+  var hospitalSettings = async function () {
+    var user = window.HV_USER || {}, name = user.org_name || user.name || "Hospital";
+    var data = await Promise.all([hvApi("/api/hospitals"), hvApi("/api/doctors")]);
+    var hospital = data[0].hospitals.filter(function (x) { return (x.name || "").toLowerCase() === name.toLowerCase(); })[0] || {};
+    var doctors = data[1].doctors, specialties = {};
+    doctors.forEach(function (d) { if (d.specialty) specialties[d.specialty] = (specialties[d.specialty] || 0) + 1; });
+    var labels = ["Hospital Profile", "Departments & Services", "Doctors & Staff", "Appointment Settings", "Notifications", "Privacy & Support"];
+    var tabs = labels.map(function (label, i) { return '<button type="button" class="' + (!i ? "active" : "") + '" data-hs-tab="' + i + '" aria-selected="' + (!i) + '" onclick="hvHospitalSettingsTab(' + i + ')">' + E(label) + "</button>"; }).join("");
+    var profile = '<h3>Hospital Profile</h3><p class="hv-settings-intro">Update the hospital details and contact email used by your account.</p>' + hospitalProfileFields(hospital, user);
+    var services = '<h3>Departments &amp; Services</h3><p class="hv-settings-intro">Specialties represented by doctors registered to this hospital.</p>' + (Object.keys(specialties).length ? window.hvTable(["Department / Specialty", "Doctors"], Object.keys(specialties).sort().map(function (s) { return [E(s), specialties[s]]; })) : '<p class="note">No departments are listed yet. Add doctors and their specialties under Doctors &amp; Staff.</p>');
+    var staff = '<h3>Doctors &amp; Staff</h3><p class="hv-settings-intro">Only staff associated with this hospital are shown.</p>' + window.hvTable(["Name", "Specialty", "Status"], doctors.map(function (d) { return [E(d.name), E(d.specialty || "Not set"), hvPill(d.status || "Active")]; })) + empty(doctors, "No doctors have been added for this hospital yet.") + '<button type="button" class="primary" onclick="hvHospitalSettingsAction(\'doctors\')">Manage doctors</button>';
+    var appointments = '<h3>Appointment Settings</h3><p class="hv-settings-intro">Appointment requests appear on your dashboard. Confirm or reject pending requests from Appointments.</p><button type="button" class="primary" onclick="hvHospitalSettingsAction(\'appts\')">Open appointments</button>';
+    var notifications = '<h3>Notifications</h3><p>New appointment and account alerts appear in the notification bell and Messages.</p><p>Mark items as read to keep them in your history, or dismiss them to remove them from your inbox.</p>';
+    var privacy = '<h3>Privacy &amp; Support</h3><p class="hv-settings-intro">Keep account access secure. Contact support if you need help with this hospital account.</p>' + pwCard + '<div class="hv-settings-group"><h4>Support</h4><p>Use Support from the sidebar to send a message to Healvia support.</p></div>';
+    var bodies = [profile, services, staff, appointments, notifications, privacy].map(function (html, i) { return '<section class="hv-hs-panel" data-hs-panel="' + i + '"' + (i ? " hidden" : "") + '>' + html + "</section>"; }).join("");
+    return '<div class="hv-hospital-settings"><div class="hv-hs-heading"><span class="hv-hs-mark">⚙</span><div><h2>Settings</h2><p>Manage your hospital account and services.</p></div></div><div class="hv-hs-layout"><nav class="hv-hs-nav" aria-label="Hospital settings">' + tabs + '</nav><div class="hv-hs-content">' + bodies + "</div></div></div>";
+  };
+  window.hvHospitalSettingsTab = function (index) { var root = $(".hv-hospital-settings", box.hospital); if (!root) return; root.querySelectorAll("[data-hs-tab]").forEach(function (button) { var active = Number(button.getAttribute("data-hs-tab")) === index; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); }); root.querySelectorAll("[data-hs-panel]").forEach(function (panel) { panel.hidden = Number(panel.getAttribute("data-hs-panel")) !== index; }); };
+  window.hvHospitalSettingsAction = function (section) { openSec("hospital", section); };
   var support = card("🎧 Support", '<details><summary>How do I get a doctor appointment?</summary><p>Open Book Appointment, pick a doctor, date and time. The hospital confirms it.</p></details><details><summary>How do I know a medicine is in stock?</summary><p>Use Medicine Availability. Each result shows when the pharmacy last updated it. Please call before visiting.</p></details><details><summary>A hospital on the map is closed</summary><p>On Nearby Healthcare tap the 🚫 button next to it. Places reported closed by 2 people are hidden.</p></details><p class="note">Healvia gives guidance only, not a diagnosis. In an emergency call <b>108</b>.</p>');
 
   var supportSec = async function () {
@@ -89,10 +115,10 @@
       appts: async function () { var d = await hvApi("/api/appointments"); return card("📅 Appointments", apptRows(d.appointments, true) + empty(d.appointments, "No appointments yet.")); },
       doctors: async function () { var d = await hvApi("/api/doctors"); return card("👨‍⚕️ Our doctors", window.hvTable(["Name", "Specialty", "Hospital", "Status"], d.doctors.map(function (x) { return [E(x.name), E(x.specialty), E(x.hospital), hvPill(x.status)]; })) + form(inp("hdName", "Dr. Name") + inp("hdSpec", "Specialty"), "+ Add doctor", "dashHospAddDoctor()")); },
       patients: async function () { var d = await hvApi("/api/appointments"), m = {}; d.appointments.forEach(function (a) { var key = a.patient_id || ("name:" + (a.patient_name || "").toLowerCase()); var p = m[key] || (m[key] = { name: a.patient_name, code: a.patient_code, n: 0, last: "", s: "" }); p.n++; if ((a.date || "") >= p.last) { p.last = a.date || ""; p.s = a.status; } }); var k = Object.keys(m); return card("👥 Patients", window.hvTable(["Patient", "Visits", "Last visit", "Latest status"], k.map(function (n) { var p = m[n]; return [E(p.name) + (p.code ? '<small style="display:block;color:#667085">' + E(p.code) + '</small>' : ""), p.n, E(p.last), hvPill(p.s)]; })) + empty(k, "No patients yet.")); },
-      profile: async function () { var h = await hvApi("/api/hospitals"), u = window.HV_USER || {}, x = h.hospitals.filter(function (r) { return (r.name || "").toLowerCase() === (u.org_name || u.name || "").toLowerCase(); })[0] || {}; return card("🏥 Hospital profile", '<p class="hv-settings-intro">Organisation details describe your hospital. Your personal account name and phone number can be updated in the profile section below; sign-in and alert options are under Settings.</p><div class="kv"><b>Hospital</b><span>' + E(x.name || u.org_name) + '</span></div><div class="kv"><b>Location</b><span>' + E(x.location || "Not set") + '</span></div><div class="kv"><b>Type</b><span>' + E(x.type || "-") + '</span></div>') + profCard(); },
+      profile: async function () { var h = await hvApi("/api/hospitals"), u = window.HV_USER || {}, x = h.hospitals.filter(function (r) { return (r.name || "").toLowerCase() === (u.org_name || u.name || "").toLowerCase(); })[0] || {}; return card("Hospital Profile", '<p class="hv-settings-intro">Update your hospital name, location, and contact email.</p>' + hospitalProfileFields(x, u)); },
       reports: async function () { var a = await hvApi("/api/appointments"), d = await hvApi("/api/doctors"); return card("📊 Appointments by status", bars(count(a.appointments, "status"))) + card("Summary", "<p>Total appointments: <b>" + a.appointments.length + "</b> · Doctors: <b>" + d.doctors.length + "</b></p>"); },
       messages: async function () { var d = await hvApi("/api/notifications?all=true"); return card("✉️ Messages & alerts", '<p>Read items stay in your history. Dismiss hides an item only from your inbox.</p>' + window.hvTable(["Title", "Message", "Date", "Status", ""], d.notifications.map(function (x) { return [E(x.title), E(x.message), E(x.date), hvPill(x.status), notificationActions(x)]; })) + empty(d.notifications, "No messages.")); },
-      settings: async function () { return settingsCard("hospital"); },
+      settings: hospitalSettings,
       support: supportSec
     }
   };
@@ -105,7 +131,12 @@
   var orig = { admin: window.loadAdminLive, patient: window.loadPatientLive, hospital: window.loadHospitalLive };
   async function render(role) {
     var sec = cur[role], m = main[role], b = box[role];
-    if (sec === "dash") { m.classList.remove("sec-mode"); b.innerHTML = ""; if (role === "admin") { liveify(); return Promise.resolve(orig.admin()).then(function () { var cs = document.querySelectorAll("#liveAdmin .dstats .dstat"); for (var i = 0; i < 4 && i < cs.length; i++) cs[i].remove(); }); } return orig[role](); }
+    if (sec === "dash") {
+      m.classList.remove("sec-mode"); b.innerHTML = "";
+      if (role === "admin") { liveify(); return Promise.resolve(orig.admin()).then(function () { var cs = document.querySelectorAll("#liveAdmin .dstats .dstat"); for (var i = 0; i < 4 && i < cs.length; i++) cs[i].remove(); }); }
+      if (role === "hospital") return Promise.resolve(orig.hospital()).then(refreshHospitalDashboard);
+      return orig[role]();
+    }
     var lv = document.getElementById({ admin: "liveAdmin", patient: "livePatient", hospital: "liveHospital" }[role]); if (lv) lv.innerHTML = ""; /* avoid duplicate form ids */
     m.classList.add("sec-mode"); b.innerHTML = '<div class="dcard">Loading…</div>';
     try { b.innerHTML = await SEC[role][sec](); } catch (e) { b.innerHTML = '<div class="dcard">❌ ' + E(e.message) + "</div>"; }
@@ -214,6 +245,40 @@
       if (lt) lt.innerHTML = "<tr><th>Name</th><th>Email</th><th>Role</th><th>Registered On</th></tr>" + (us.slice(0, 5).map(function (u) { return "<tr><td>" + E(u.name) + "</td><td>" + E(u.email) + "</td><td>" + hvPill(u.role) + "</td><td>" + E((u.created_at || "").slice(0, 10)) + "</td></tr>"; }).join("") || '<tr><td colspan="4">No users yet.</td></tr>');
     } catch (e) { /* not logged in yet */ }
   }
+  async function refreshHospitalDashboard() {
+    var page = $(PAGE.hospital), user = window.HV_USER || {}, org = user.org_name || user.name || "Hospital";
+    var data = await Promise.all([hvApi("/api/appointments"), hvApi("/api/doctors"), hvApi("/api/hospitals")]);
+    var appointments = data[0].appointments || [], doctors = data[1].doctors || [];
+    var hospital = (data[2].hospitals || []).filter(function (x) { return (x.name || "").toLowerCase() === org.toLowerCase(); })[0] || {};
+    var avatar = $(".davatar .av", page), identity = avatar && avatar.nextElementSibling;
+    if (avatar) avatar.textContent = String(user.name || org).trim().charAt(0).toUpperCase();
+    if (identity) { var node = identity.firstChild; if (node && node.nodeType === 3) node.nodeValue = user.name || org; if (identity.querySelector("small")) identity.querySelector("small").textContent = org; }
+    var title = $(".dmain > .dtitle", page), bannerTitle = $(".appt-banner h3", page), location = $(".appt-banner p", page);
+    if (title) title.textContent = org;
+    if (bannerTitle) bannerTitle.textContent = "\uD83C\uDFE5 " + org;
+    if (location) location.textContent = hospital.location || "Hospital account";
+    var patients = {}, pending = 0;
+    appointments.forEach(function (a) { patients[a.patient_id || String(a.patient_name || "").toLowerCase()] = true; if ((a.status || "").toLowerCase() === "pending") pending++; });
+    var stats = $(".dstats", page), cards = stats ? stats.querySelectorAll(".dstat") : [], values = [appointments.length, doctors.length, Object.keys(patients).length, pending];
+    cards.forEach(function (item, i) { var value = item.querySelector("b"); if (value && values[i] !== undefined) value.textContent = String(values[i]); var trend = item.querySelector(".up"); if (trend) trend.remove(); });
+    var dashCards = page.querySelectorAll(".dgrid > .dcard"), apptCard = dashCards[0];
+    if (apptCard) {
+      var rows = Array.from(apptCard.querySelectorAll(".actrow")), quick = apptCard.querySelector(".qa-grid"), oldEmpty = apptCard.querySelector(".hv-empty-upcoming");
+      rows.forEach(function (row) { row.remove(); }); if (oldEmpty) oldEmpty.remove();
+      var heading = apptCard.querySelector("h3"); if (heading && heading.firstChild) heading.firstChild.nodeValue = "Appointments ";
+      var future = appointments.filter(function (a) { return a.date && a.date >= new Date().toISOString().slice(0, 10); }).slice(0, 4);
+      if (!future.length) apptCard.insertBefore(Object.assign(document.createElement("p"), { className: "csub hv-empty-upcoming", textContent: "No upcoming appointments." }), apptCard.querySelector("h3[style]") || quick);
+      future.forEach(function (a) { var row = document.createElement("div"); row.className = "actrow"; row.innerHTML = '<div class="aic" style="background:#e7f6ee">&#128467;</div><div><b>' + E(a.patient_name || "Patient") + '</b><small>' + E(a.doctor_name || "Doctor") + '</small></div><time>' + E(a.date) + (a.time ? " &middot; " + E(a.time) : "") + "</time>"; apptCard.insertBefore(row, apptCard.querySelector("h3[style]") || quick); });
+    }
+    var summary = dashCards[1], total = appointments.length, statuses = count(appointments, "status"), colors = { Pending: "#f59e0b", Confirmed: "#10a06e", Rejected: "#e05252", Cancelled: "#98a2b3" };
+    if (summary) {
+      var heading = summary.querySelector("h3"), donut = summary.querySelector(".donut"), legend = summary.querySelector(".donut + div"), offset = 0, slices = [];
+      if (heading) heading.textContent = "Appointments by status";
+      Object.keys(statuses).forEach(function (key) { var next = offset + (total ? statuses[key] * 100 / total : 0); slices.push((colors[key] || "#8b7fd4") + " " + offset + "% " + next + "%"); offset = next; });
+      if (donut) { donut.style.background = slices.length ? "conic-gradient(" + slices.join(",") + ")" : "conic-gradient(#dce5df 0 100%)"; var number = donut.querySelector("b"); if (number) number.textContent = String(total); }
+      if (legend) legend.innerHTML = Object.keys(statuses).length ? Object.keys(statuses).map(function (key) { return '<div>' + E(key) + '<b style="float:right">' + statuses[key] + "</b></div>"; }).join("") : "<div>No appointments yet.</div>";
+    }
+  }
   function openSec(role, key) { var side = $(".dside", $(PAGE[role])); cur[role] = key; side.querySelectorAll("a").forEach(function (a) { a.classList.toggle("on", KEYS[role][a.textContent.replace(/[^a-zA-Z& ]/g, "").replace(/\s+/g, " ").trim().toLowerCase()] === key); }); render(role); window.scrollTo(0, 0); }
   (function wireExtras() {
     var pg = $("#sp-admin"); if (!pg) return;
@@ -227,6 +292,49 @@
       var open = function () { openSec(role, "messages"); };
       el.onclick = open; el.onkeydown = function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } };
     });
+    var hospitalPage = $(PAGE.hospital);
+    if (hospitalPage) {
+      var profileButton = $(".appt-banner .primary", hospitalPage);
+      if (profileButton) profileButton.onclick = function () { openSec("hospital", "profile"); };
+      hospitalPage.querySelectorAll(".qa").forEach(function (action) {
+        var label = action.textContent.replace(/\s+/g, " ").trim().toLowerCase();
+        var destination = label.indexOf("add doctor") !== -1 ? "doctors" :
+          label.indexOf("view patients") !== -1 ? "patients" :
+          label.indexOf("manage schedule") !== -1 ? "appts" :
+          label.indexOf("reports") !== -1 ? "reports" :
+          label.indexOf("medicine availability") !== -1 ? "medicine" : "";
+        if (!destination) return;
+        action.setAttribute("role", "button");
+        action.setAttribute("tabindex", "0");
+        action.onclick = function () { if (destination === "medicine") showPage("medicine"); else openSec("hospital", destination); };
+        action.onkeydown = function (event) {
+          if (event.key === "Enter" || event.key === " ") { event.preventDefault(); if (destination === "medicine") showPage("medicine"); else openSec("hospital", destination); }
+        };
+      });
+    }
+    var patientPage = $(PAGE.patient);
+    if (patientPage) {
+      patientPage.querySelectorAll(".qa-grid .qa").forEach(function (action) {
+        var label = action.textContent.replace(/\s+/g, " ").trim().toLowerCase();
+        var run = label.indexOf("symptoms") !== -1 ? function () { showPage("symptoms"); } :
+          label.indexOf("health records") !== -1 ? function () { showPatientView("records"); } :
+          label.indexOf("messages") !== -1 ? function () { showPatientView("messages"); } :
+          label.indexOf("emergency") !== -1 ? function () { showPage("nearby"); } : null;
+        if (!run) return;
+        action.setAttribute("role", "button"); action.setAttribute("tabindex", "0"); action.onclick = run;
+        action.onkeydown = function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); run(); } };
+      });
+      patientPage.querySelectorAll(".quick4 .q4").forEach(function (action) {
+        var label = action.textContent.replace(/\s+/g, " ").trim().toLowerCase();
+        var run = label.indexOf("book appointment") !== -1 ? function () { showPatientView("book"); } :
+          label.indexOf("find hospitals") !== -1 ? function () { showPage("nearby"); } :
+          label.indexOf("find pharmacies") !== -1 ? function () { showPage("nearby"); setTimeout(function () { var tab = $('.ftabs button[data-t="pharmacy"]'); if (tab) tab.click(); }, 80); } :
+          label.indexOf("check symptoms") !== -1 ? function () { showPage("symptoms"); } : null;
+        if (!run) return;
+        action.setAttribute("role", "button"); action.setAttribute("tabindex", "0"); action.onclick = run;
+        action.onkeydown = function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); run(); } };
+      });
+    }
   })();
   window.dashBook = window.hvBook = async function () { try { var parts = bkDoctor.value.split("|"); var d = await hvApi("/api/appointments", { method: "POST", body: JSON.stringify({ doctor_name: parts[0], hospital: parts[1] || "", date: bkDate.value, time: bkTime.value, reason: bkReason.value }) }); await window.loadPatientLive(); dashFlash("bkResult", d.message, 1); } catch (e) { dashFlash("bkResult", e.message); } };
   window.hvNotificationState = async function (id, action) {
@@ -238,6 +346,26 @@
   window.hvOrder = async function () { try { var d = await hvApi("/api/orders", { method: "POST", body: JSON.stringify({ medicine: odMed.value, pharmacy_id: parseInt(odPharmacy.value), quantity: odQty.value || "1 Strip" }) }); await window.loadPatientLive(); var r = document.getElementById("odResult"); if (r) { r.style.display = "block"; r.textContent = "✅ " + d.message; } } catch (e) { var r2 = document.getElementById("odResult"); if (r2) { r2.style.display = "block"; r2.textContent = "❌ " + e.message; } } };
   var oldDoLogin = window.doLogin; if (oldDoLogin) window.doLogin = async function () { var r = await oldDoLogin.apply(this, arguments); setTimeout(window.pollNotifs, 500); return r; };
   window.dashSmsTest = async function () { try { var d = await hvApi("/api/admin/sms/test", { method: "POST", body: JSON.stringify({ to: smsTo.value }) }); await render("admin"); dashFlash("smsOut", d.message, d.success); } catch (e) { dashFlash("smsOut", e.message); } };
+  window.dashSaveHospitalProfile = async function () {
+    try {
+      var data = await hvApi("/api/hospital/profile", { method: "POST", body: JSON.stringify({
+        name: document.getElementById("hsHospitalName").value,
+        location: document.getElementById("hsHospitalLocation").value,
+        email: document.getElementById("hsHospitalEmail").value
+      }) });
+      window.HV_USER = data.user; localStorage.setItem("healviaUser", JSON.stringify(data.user)); hvSyncNav();
+      var page = $(PAGE.hospital), name = data.hospital.name, header = $(".davatar .av", page), identity = header && header.nextElementSibling;
+      if (identity && identity.querySelector("small")) identity.querySelector("small").textContent = name;
+      var title = $(".dmain > .dtitle", page), banner = $(".appt-banner h3", page), location = $(".appt-banner p", page);
+      if (title) title.textContent = name;
+      if (banner) banner.textContent = "🏥 " + name;
+      if (location) location.textContent = data.hospital.location || "Hospital account";
+      document.getElementById("hsHospitalName").value = data.hospital.name || "";
+      document.getElementById("hsHospitalLocation").value = data.hospital.location || "";
+      document.getElementById("hsHospitalEmail").value = data.hospital.email || data.user.email || "";
+      dashFlash("hsHospitalProfileResult", "Hospital profile and contact email saved.", 1);
+    } catch (error) { dashFlash("hsHospitalProfileResult", error.message || "Hospital profile could not be saved."); }
+  };
   window.dashSendSupport = async function () { try { var d = await hvApi("/api/support", { method: "POST", body: JSON.stringify({ subject: spSubject.value, message: spMsg.value }) }); await render(HV_USER.role); dashFlash("spOut", d.message, 1); } catch (e) { dashFlash("spOut", e.message); } };
   window.dashAskSupport = async function () {
     var question = document.getElementById("spAiQuestion"), language = document.getElementById("spAiLanguage");

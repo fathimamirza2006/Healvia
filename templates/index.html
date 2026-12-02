@@ -1949,7 +1949,7 @@
                         <div class="dstat"><div class="dic" style="background:#fdf0e3">⚠️</div><div><small>Out of Stock</small><b id="sumOutOfStock">0</b><br><span class="up" style="color:var(--hv-amber)">↓ 2%</span></div></div>
                         <div class="dstat"><div class="dic" style="background:#e7f6ee">₹</div><div><small>Total Sales</small><b>₹48,230</b><br><span class="up">↑ 18%</span></div></div>
                     </div>
-                    <div class="pharmacy-box" style="margin-bottom:16px"><input type="number" id="dashboardPharmacyId" placeholder="Enter Pharmacy ID..." min="1"><button class="primary" onclick="loadPharmacyDashboard()">📊 Load Dashboard</button></div>
+                    <div class="pharmacy-box" style="margin-bottom:16px"><p class="note" id="dashboardPharmacyIdentity">Inventory and orders are linked to this pharmacy account.</p><button class="primary" type="button" onclick="loadPharmacyDashboard()">Refresh Dashboard</button></div>
                     <div id="livePharmacyOrders"></div><div id="dashboardResult" class="dashboard-shell" style="margin-top:6px;display:none;"></div>
                     <div class="dgrid">
                         <div class="dcard"><h3>🛒 Recent Orders <span class="viewall" onclick="showPharmacyView('orders')">View All →</span></h3>
@@ -1979,7 +1979,7 @@
                     <h1 class="dtitle">Medicine Inventory</h1>
                     <p class="dsub">Manage your medicine stock and details. Search and click any medicine to update its availability and quantity.</p>
                     <div class="dcard">
-                        <div class="pharmacy-box"><input type="number" id="inventoryPharmacyId" placeholder="Pharmacy ID" min="1"><button class="primary" onclick="loadPharmacyInventoryTable()">🔄 Load Inventory</button><button class="secondary" onclick="showPharmacyView('mypharmacy')">+ Add Medicine</button></div>
+                        <p class="note" id="inventoryPharmacyIdentity">Your account's pharmacy inventory.</p><button class="secondary" onclick="showPharmacyView('mypharmacy')">+ Add Medicine</button>
                         <div class="pharmacy-box" style="margin-top:10px;"><input type="text" id="inventorySearch" placeholder="Search medicines..." oninput="filterInventoryTable()"></div>
                         <div id="inventoryTableWrap" style="margin-top:16px;"></div>
                         <table class="dtable"><tr><th>#</th><th>Medicine Name</th><th>Category</th><th>Stock</th><th>Price (₹)</th><th>Status</th></tr>
@@ -2015,12 +2015,12 @@
                     </div>
                     <div class="dcard"><h3>Update Medicine Availability (saved to database)</h3><p class="csub">This form writes to your real Healvia inventory.</p>
                         <div class="portal-grid">
-                            <div class="portal-panel"><h3>Register Pharmacy</h3><input type="text" id="pharmacyName" placeholder="Pharmacy name"><input type="text" id="ownerName" placeholder="Owner / Shopkeeper name"><input type="text" id="pharmacyPhone" placeholder="Phone number"><input type="text" id="pharmacyAddress" placeholder="Pharmacy address">
+                            <div class="portal-panel"><h3>Pharmacy Profile</h3><p class="csub">Your Pharmacy ID is assigned automatically and cannot be changed.</p><input type="text" id="pharmacyName" placeholder="Pharmacy name"><input type="text" id="ownerName" placeholder="Owner / Shopkeeper name"><input type="text" id="pharmacyPhone" placeholder="Phone number"><input type="text" id="pharmacyAddress" placeholder="Pharmacy address">
                                 <div class="button-row"><button type="button" class="secondary" onclick="usePharmacyLocation()">📍 Use my location</button></div>
                                 <p id="pharmacyLocationStatus" style="margin-top:8px;font-size:13px;color:#667085;"></p>
                                 <input type="hidden" id="pharmacyLat"><input type="hidden" id="pharmacyLng">
-                                <div class="button-row"><button class="primary" onclick="registerPharmacy()">🏪 Register Pharmacy</button></div><p id="registrationResult" style="margin-top:12px;"></p></div>
-                            <div class="portal-panel"><h3>Update Medicine Availability</h3><input type="number" id="pharmacyId" placeholder="Pharmacy ID"><input type="text" id="inventoryMedicine" placeholder="Medicine name"><input type="number" id="medicineQuantity" placeholder="Quantity available" min="0"><label style="display:flex;align-items:center;gap:10px;margin:12px 0;"><input type="checkbox" id="medicineAvailable" style="width:auto;">Medicine currently available</label>
+                                <div class="button-row"><button class="primary" onclick="registerPharmacy()">Save Pharmacy Profile</button></div><p id="registrationResult" style="margin-top:12px;"></p></div>
+                            <div class="portal-panel"><h3>Update Medicine Availability</h3><p class="note">Stock updates are saved to your assigned pharmacy account.</p><input type="text" id="inventoryMedicine" placeholder="Medicine name"><input type="number" id="medicineQuantity" placeholder="Quantity available" min="0"><label style="display:flex;align-items:center;gap:10px;margin:12px 0;"><input type="checkbox" id="medicineAvailable" style="width:auto;">Medicine currently available</label>
                                 <div class="button-row"><button class="primary" onclick="updateMedicineInventory()">💊 Update Availability</button></div><p id="inventoryResult" style="margin-top:12px;"></p></div>
                         </div>
                     </div>
@@ -2028,17 +2028,8 @@
 
                 <div class="pview" id="pv-mypharmacy">
                     <h1 class="dtitle">Profile Settings</h1>
-                    <p class="dsub">Manage your pharmacy profile and account. Use Stock Management to register a new pharmacy or update medicines.</p>
-                    <div class="dgrid">
-                        <div class="dcard"><h3>Pharmacy Details</h3>
-                            <p style="font-size:13.5px;line-height:2">🏪 <b>Pharmacy Name:</b> GreenCare Pharmacy<br>📄 <b>License Number:</b> PH-98765<br>✉️ <b>Email:</b> [PII_EMAIL_6]<br>📞 <b>Phone:</b> +91 98765 43210</p>
-                        </div>
-                        <div class="dcard"><h3>Address</h3>
-                            <p style="font-size:13.5px;line-height:1.8;color:var(--hv-muted)">123 Health Street, Bengaluru<br>Karnataka, 560001</p>
-                            <div style="background:#e7f6ee;border-radius:12px;padding:22px;text-align:center;font-size:30px">🗺️<div style="font-size:12px;color:var(--hv-muted)">Bengaluru, Karnataka</div></div>
-                            <button class="primary" style="width:100%;margin-top:12px" onclick="showPharmacyView('stock')">Update Profile</button>
-                        </div>
-                    </div>
+                    <p class="dsub">Your pharmacy details and permanent account ID.</p>
+                    <div id="pharmacyProfileLive"><div class="dcard">Loading your pharmacy profile…</div></div>
                 </div>
 
                 <div class="pview" id="pv-orders">
@@ -2171,7 +2162,7 @@
                 <a onclick="showPage('hospital')">👥 Patients</a>
                 <a onclick="showPage('hospital')">🗂️ Patient Records</a>
                 <a onclick="showPage('hospital')">🏥 Hospital Profile</a>
-                <a onclick="showPage('medicine')">📦 Inventory</a>
+                <a onclick="showPage('medicine')">&#128138; Medicine availability</a>
                 <a onclick="showPage('admin')">📊 Reports</a>
                 <a onclick="showPage('sms')">✉️ Messages</a>
                 <a onclick="showPage('hospital')">⚙️ Settings</a>
@@ -2201,7 +2192,7 @@
                         <h3 style="margin-top:18px">Quick Actions</h3>
                         <div class="qa-grid">
                             <div class="qa mint"><span>👨‍⚕️</span>Add Doctor</div><div class="qa mint"><span>👥</span>View Patients</div>
-                            <div class="qa mint"><span>📅</span>Manage Schedule</div><div class="qa mint"><span>📊</span>Reports</div>
+                            <div class="qa mint"><span>📅</span>Manage Schedule</div><div class="qa mint"><span>📊</span>Reports</div><div class="qa mint"><span>&#128138;</span>Medicine availability</div>
                         </div>
                     </div>
                     <div class="dcard"><h3>Appointments by Department</h3>
@@ -3586,8 +3577,7 @@
 
                 portalSection.querySelector(
                     'button[onclick="registerPharmacy()"]'
-                ).innerText =
-                    t.registerPharmacyButton;
+                ).innerText = "Save Pharmacy Profile";
 
 
                 const headings =
@@ -3597,11 +3587,6 @@
                     headings[1].innerText =
                         t.inventoryTitle;
                 }
-
-                document.getElementById(
-                    "pharmacyId"
-                ).placeholder =
-                    t.pharmacyIdPlaceholder;
 
                 document.getElementById(
                     "inventoryMedicine"
@@ -3640,11 +3625,6 @@
                     ".card-description"
                 ).innerText =
                     t.dashboardDescription;
-
-                document.getElementById(
-                    "dashboardPharmacyId"
-                ).placeholder =
-                    t.dashboardIdPlaceholder;
 
                 dashboardSection.querySelector(
                     'button[onclick="loadPharmacyDashboard()"]'
@@ -7462,418 +7442,70 @@
         }
 
         async function registerPharmacy() {
-
-            const name =
-                document.getElementById("pharmacyName").value.trim();
-
-            const owner_name =
-                document.getElementById("ownerName").value.trim();
-
-            const phone =
-                document.getElementById("pharmacyPhone").value.trim();
-
-            const address =
-                document.getElementById("pharmacyAddress").value.trim();
-
-            const latitude =
-                document.getElementById("pharmacyLat").value || null;
-
-            const longitude =
-                document.getElementById("pharmacyLng").value || null;
-
-            const result =
-                document.getElementById("registrationResult");
-
-            if (!name) {
-                result.innerHTML =
-                    "⚠️ Please enter the pharmacy name.";
-                return;
-            }
-
-            result.innerHTML =
-                "🔄 Registering pharmacy...";
-
+            var result = document.getElementById("registrationResult");
             try {
-
-                const response = await fetch(
-                    "/api/pharmacy/register",
-                    {
-                        method: "POST",
-
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-
-                        body: JSON.stringify({
-                            name: name,
-                            owner_name: owner_name,
-                            phone: phone,
-                            address: address,
-                            latitude: latitude,
-                            longitude: longitude
-                        })
-                    }
-                );
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(
-                        data.message ||
-                        "Could not register pharmacy."
-                    );
-                }
-
-                result.innerHTML = `
-            <strong>
-                ✅ Pharmacy registered successfully!
-            </strong>
-
-            <br><br>
-
-            Your Pharmacy ID is:
-
-            <strong>
-                ${data.pharmacy_id}
-            </strong>
-
-            <br>
-
-            Keep this ID safe. It is used when
-            updating medicine availability.
-        `;
-
-                document.getElementById("pharmacyId").value =
-                    data.pharmacy_id;
-
+                var response = await fetch("/api/pharmacy/register", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        name: document.getElementById("pharmacyName").value.trim(),
+                        owner_name: document.getElementById("ownerName").value.trim(),
+                        phone: document.getElementById("pharmacyPhone").value.trim(),
+                        address: document.getElementById("pharmacyAddress").value.trim(),
+                        latitude: document.getElementById("pharmacyLat").value || null,
+                        longitude: document.getElementById("pharmacyLng").value || null
+                    })
+                });
+                var data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || "Could not save pharmacy profile.");
                 savePharmacyId(data.pharmacy_id);
+                result.innerHTML = "Pharmacy profile saved. Your permanent ID is <b>" + escapeHtml(data.pharmacy_code || formatPharmacyId(data.pharmacy_id)) + "</b>.";
+                await loadPharmacyProfile();
                 loadPharmacySummary(data.pharmacy_id);
-
-            }
-            catch (error) {
-
-                console.error(
-                    "Pharmacy registration error:",
-                    error
-                );
-
-                result.innerHTML = `
-            ⚠️ ${escapeHtml(error.message)}
-        `;
-            }
+            } catch (error) { result.textContent = error.message || "Could not save pharmacy profile."; }
         }
-
 
         async function updateMedicineInventory() {
-
-            const pharmacy_id =
-                document.getElementById("pharmacyId").value;
-
-            const medicine_name =
-                document
-                    .getElementById("inventoryMedicine")
-                    .value
-                    .trim();
-
-            const quantity =
-                document.getElementById("medicineQuantity").value;
-
-            const available =
-                document.getElementById("medicineAvailable").checked;
-
-            const result =
-                document.getElementById("inventoryResult");
-
-            if (!pharmacy_id) {
-                result.innerHTML =
-                    "⚠️ Please enter your Pharmacy ID.";
-                return;
-            }
-
-            if (!medicine_name) {
-                result.innerHTML =
-                    "⚠️ Please enter a medicine name.";
-                return;
-            }
-
-            result.innerHTML =
-                "🔄 Updating medicine availability...";
-
+            var pharmacy_id = getStoredPharmacyId();
+            var medicine_name = document.getElementById("inventoryMedicine").value.trim();
+            var quantity = document.getElementById("medicineQuantity").value;
+            var available = document.getElementById("medicineAvailable").checked;
+            var result = document.getElementById("inventoryResult");
+            if (!pharmacy_id) { result.textContent = "Sign in to your pharmacy account to update its stock."; return; }
+            if (!medicine_name) { result.textContent = "Enter a medicine name."; return; }
+            result.textContent = "Updating medicine availability?";
             try {
-
-                const response = await fetch(
-                    "/api/pharmacy/inventory",
-                    {
-                        method: "POST",
-
-                        headers: {
-                            "Content-Type": "application/json"
-                        },
-
-                        body: JSON.stringify({
-                            pharmacy_id: pharmacy_id,
-                            medicine_name: medicine_name,
-                            available: available,
-                            quantity: quantity
-                        })
-                    }
-                );
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-                    throw new Error(
-                        data.message ||
-                        "Could not update inventory."
-                    );
-                }
-
-                result.innerHTML = `
-            <strong>
-                ✅ Medicine availability updated!
-            </strong>
-
-            <br><br>
-
-            💊 Medicine:
-            ${escapeHtml(data.medicine)}
-
-            <br>
-
-            📦 Quantity:
-            ${data.quantity}
-
-            <br>
-
-            📌 Status:
-            ${data.available ? "Available" : "Not Available"}
-
-            <br>
-
-            🕒 Last updated:
-            ${escapeHtml(data.updated_at)}
-        `;
-
-                savePharmacyId(pharmacy_id);
+                var response = await fetch("/api/pharmacy/inventory", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ pharmacy_id: pharmacy_id, medicine_name: medicine_name, available: available, quantity: quantity })
+                });
+                var data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || "Could not update inventory.");
+                result.textContent = "Medicine availability updated successfully.";
                 loadPharmacySummary(pharmacy_id);
-                if (document.getElementById("inventoryTableWrap")) {
-                    loadPharmacyInventoryTable();
-                }
-
-            }
-            catch (error) {
-
-                console.error(
-                    "Inventory update error:",
-                    error
-                );
-
-                result.innerHTML = `
-            ⚠️ ${escapeHtml(error.message)}
-        `;
-            }
+                await loadPharmacyInventoryTable();
+            } catch (error) { result.textContent = error.message || "Could not update inventory."; }
         }
+
         async function loadPharmacyDashboard() {
-
-            const pharmacyId =
-                document
-                    .getElementById("dashboardPharmacyId")
-                    .value
-                    .trim();
-
-            const result =
-                document.getElementById("dashboardResult");
-
-            if (!pharmacyId) {
-                alert("Please enter your Pharmacy ID.");
-                return;
-            }
-
-            savePharmacyId(pharmacyId);
-            loadPharmacySummary(pharmacyId);
-
-            result.style.display = "block";
-
-            result.innerHTML =
-                "🔄 Loading pharmacy inventory...";
-
+            var pharmacyId = getStoredPharmacyId();
+            var result = document.getElementById("dashboardResult");
+            if (!pharmacyId) { result.style.display = "block"; result.textContent = "Sign in to a pharmacy account to load its dashboard."; return; }
+            savePharmacyId(pharmacyId); loadPharmacySummary(pharmacyId);
+            result.style.display = "block"; result.textContent = "Loading your pharmacy inventory?";
             try {
-
-                const response =
-                    await fetch(
-                        "/api/pharmacy/" +
-                        encodeURIComponent(pharmacyId) +
-                        "/inventory"
-                    );
-
-                if (!response.ok) {
-                    throw new Error(
-                        "Could not load pharmacy inventory."
-                    );
-                }
-
-                const data =
-                    await response.json();
-
-                if (!data.success) {
-                    throw new Error(
-                        "Inventory could not be loaded."
-                    );
-                }
-
-                if (data.inventory.length === 0) {
-
-                    result.innerHTML = `
-                <div style="
-                    background:#f7fbf8;
-                    padding:20px;
-                    border-radius:14px;
-                ">
-                    <h3>📦 No Medicines Added</h3>
-
-                    <p style="margin-top:8px;">
-                        This pharmacy has not added any
-                        medicines yet.
-                    </p>
-                </div>
-            `;
-
+                var response = await fetch("/api/pharmacy/" + encodeURIComponent(pharmacyId) + "/inventory");
+                if (!response.ok) throw new Error("Could not load your pharmacy inventory.");
+                var data = await response.json();
+                if (!data.success) throw new Error("Inventory could not be loaded.");
+                var code = formatPharmacyId(pharmacyId);
+                if (!data.inventory.length) {
+                    result.innerHTML = '<div class="dcard"><h3>No medicines added</h3><p>This pharmacy has not added any medicines yet.</p><p class="csub">Pharmacy ID: <b>' + code + '</b></p></div>';
                     return;
                 }
-
-                let html = `
-            <div style="
-                background:#f7fbf8;
-                padding:20px;
-                border-radius:16px;
-            ">
-
-                <div style="
-                    display:flex;
-                    justify-content:space-between;
-                    align-items:center;
-                    gap:10px;
-                    margin-bottom:18px;
-                    flex-wrap:wrap;
-                ">
-
-                    <div>
-                        <h3 style="margin:0;">
-                            💊 Medicine Inventory
-                        </h3>
-
-                        <p style="
-                            margin:5px 0 0;
-                            color:#667085;
-                        ">
-                            Pharmacy ID: ${pharmacyId}
-                        </p>
-                    </div>
-
-                    <button
-                        class="secondary"
-                        onclick="loadPharmacyDashboard()"
-                    >
-                        🔄 Refresh
-                    </button>
-
-                </div>
-        `;
-
-                data.inventory.forEach(
-                    function (item) {
-
-                        const status =
-                            item.available
-                                ? "🟢 Available"
-                                : "🔴 Not Available";
-
-                        html += `
-                    <div style="
-                        background:white;
-                        padding:18px;
-                        margin-bottom:12px;
-                        border-radius:14px;
-                        border:1px solid #e1e8f0;
-                    ">
-
-                        <div style="
-                            display:flex;
-                            justify-content:space-between;
-                            align-items:center;
-                            gap:10px;
-                            flex-wrap:wrap;
-                        ">
-
-                            <h4 style="
-                                margin:0;
-                                color:#1d2939;
-                                font-size:18px;
-                            ">
-                                💊
-                                ${escapeHtml(
-                            item.medicine_name
-                        )}
-                            </h4>
-
-                            <strong>
-                                ${status}
-                            </strong>
-
-                        </div>
-
-                        <p style="
-                            margin:10px 0 5px;
-                            color:#667085;
-                        ">
-                            📦 Quantity:
-                            <strong>
-                                ${item.quantity}
-                            </strong>
-                        </p>
-
-                        <p style="
-                            margin:5px 0;
-                            color:#667085;
-                        ">
-                            🕒 Last updated:
-                            ${escapeHtml(
-                            item.updated_at
-                        )}
-                        </p>
-
-                    </div>
-                `;
-                    }
-                );
-
-                html += `
-            </div>
-        `;
-
-                result.innerHTML = html;
-
-            }
-            catch (error) {
-
-                console.error(
-                    "Dashboard error:",
-                    error
-                );
-
-                result.innerHTML = `
-            <div style="
-                background:#fff4f4;
-                padding:18px;
-                border-radius:14px;
-                color:#b42318;
-            ">
-                ⚠️
-                ${escapeHtml(error.message)}
-            </div>
-        `;
-            }
+                result.innerHTML = '<div class="dcard"><h3>Medicine inventory</h3><p class="csub">Pharmacy ID: <b>' + code + '</b></p>' + hvTable(["Medicine", "Quantity", "Availability", "Updated"], data.inventory.map(function (item) { return [escapeHtml(item.medicine_name), item.quantity, item.available ? "Available" : "Unavailable", escapeHtml(item.updated_at || "")]; })) + '</div>';
+            } catch (error) { result.textContent = error.message || "Could not load your pharmacy inventory."; }
         }
+
         function recenterOnUser() {
 
             if (!userMarker || !healthcareMap) {
@@ -8061,37 +7693,51 @@
         /* ===== Pharmacy portal sub-views ===== */
         var PHARMACY_ID_KEY = "healviaPharmacyId";
 
+        function activePharmacyAccount() {
+            if (window.HV_USER) return window.HV_USER;
+            try { return JSON.parse(localStorage.getItem("healviaUser") || "null"); } catch (e) { return null; }
+        }
+        function formatPharmacyId(id) { return "HV-PH-" + String(parseInt(id, 10) || 0).padStart(6, "0"); }
         function getStoredPharmacyId() {
+            var account = activePharmacyAccount();
+            if (account && account.role === "pharmacy") return account.ref_id ? String(account.ref_id) : "";
+            if (account && account.role !== "admin") return "";
             try { return localStorage.getItem(PHARMACY_ID_KEY) || ""; } catch (e) { return ""; }
         }
-
         function savePharmacyId(id) {
+            var account = activePharmacyAccount();
+            if (account && account.role === "pharmacy") id = account.ref_id;
             if (id === null || id === undefined || id === "") return;
             try { localStorage.setItem(PHARMACY_ID_KEY, String(id)); } catch (e) { }
-            var dash = document.getElementById("dashboardPharmacyId");
-            if (dash) dash.value = id;
-            var inv = document.getElementById("inventoryPharmacyId");
-            if (inv) inv.value = id;
-            var upd = document.getElementById("pharmacyId");
-            if (upd) upd.value = id;
         }
-
+        async function loadPharmacyProfile() {
+            var target = document.getElementById("pharmacyProfileLive"), account = activePharmacyAccount();
+            if (!account || account.role !== "pharmacy") {
+                if (target) target.innerHTML = '<div class="dcard">Sign in to a pharmacy account to view its profile.</div>';
+                return null;
+            }
+            try {
+                var response = await fetch("/api/pharmacy/profile");
+                var data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || "Could not load pharmacy profile.");
+                var pharmacy = data.pharmacy, id = String(pharmacy.id), code = pharmacy.pharmacy_code || formatPharmacyId(id);
+                savePharmacyId(id);
+                if (target) target.innerHTML = '<div class="dgrid"><div class="dcard"><h3>Pharmacy Details</h3><div class="kv"><b>Pharmacy ID</b><span><code>' + escapeHtml(code) + '</code> <small>Permanent</small></span></div><div class="kv"><b>Pharmacy Name</b><span>' + escapeHtml(pharmacy.name || "") + '</span></div><div class="kv"><b>Owner</b><span>' + escapeHtml(pharmacy.owner_name || account.name || "") + '</span></div><div class="kv"><b>Phone</b><span>' + escapeHtml(pharmacy.phone || account.phone || "Not set") + '</span></div></div><div class="dcard"><h3>Address</h3><p>' + escapeHtml(pharmacy.address || "Address not added") + '</p><p class="csub">This ID is assigned to the pharmacy account and stays the same.</p></div></div>';
+                var hint = document.getElementById("dashboardPharmacyIdentity"); if (hint) hint.innerHTML = 'Pharmacy ID: <b>' + escapeHtml(code) + '</b> | Your dashboard is linked to this account.';
+                var inventoryHint = document.getElementById("inventoryPharmacyIdentity"); if (inventoryHint) inventoryHint.innerHTML = 'Managing inventory for <b>' + escapeHtml(code) + '</b>.';
+                [["pharmacyName", pharmacy.name], ["ownerName", pharmacy.owner_name], ["pharmacyPhone", pharmacy.phone], ["pharmacyAddress", pharmacy.address]].forEach(function (entry) { var field = document.getElementById(entry[0]); if (field) field.value = entry[1] || ""; });
+                return pharmacy;
+            } catch (error) {
+                if (target) target.innerHTML = '<div class="dcard">' + escapeHtml(error.message || "Could not load pharmacy profile.") + '</div>';
+                return null;
+            }
+        }
         function showPharmacyView(name) {
-            document.querySelectorAll("#sp-pharmacy .pview").forEach(function (view) {
-                view.classList.toggle("on", view.id === "pv-" + name);
-            });
-            document.querySelectorAll("#sp-pharmacy .pside a[data-pv], #sp-pharmacy .dside a[data-pv]").forEach(function (link) {
-                link.classList.toggle("on", link.dataset.pv === name);
-            });
-            if (name === "dashboard") {
-                var id = document.getElementById("dashboardPharmacyId").value || getStoredPharmacyId();
-                if (id) { savePharmacyId(id); loadPharmacySummary(id); }
-            }
-            if (name === "inventory") {
-                var invId = document.getElementById("inventoryPharmacyId").value || getStoredPharmacyId();
-                if (invId) { document.getElementById("inventoryPharmacyId").value = invId; }
-                loadPharmacyInventoryTable();
-            }
+            document.querySelectorAll("#sp-pharmacy .pview").forEach(function (view) { view.classList.toggle("on", view.id === "pv-" + name); });
+            document.querySelectorAll("#sp-pharmacy .pside a[data-pv], #sp-pharmacy .dside a[data-pv]").forEach(function (link) { link.classList.toggle("on", link.dataset.pv === name); });
+            if (name === "dashboard") { var id = getStoredPharmacyId(); if (id) { savePharmacyId(id); loadPharmacySummary(id); } }
+            if (name === "inventory") loadPharmacyInventoryTable();
+            if (name === "mypharmacy") loadPharmacyProfile();
         }
 
         async function loadPharmacySummary(pharmacyId) {
@@ -8119,14 +7765,12 @@
 
         async function loadPharmacyInventoryTable() {
             var wrap = document.getElementById("inventoryTableWrap");
-            var input = document.getElementById("inventoryPharmacyId");
-            var pharmacyId = (input && input.value.trim()) || getStoredPharmacyId();
+            var pharmacyId = getStoredPharmacyId();
             if (!wrap) return;
             if (!pharmacyId) {
-                wrap.innerHTML = '<p style="color:#667085;font-size:14px;">Enter your Pharmacy ID or register in <b>My Pharmacy</b> to load inventory.</p>';
+                wrap.innerHTML = '<p style="color:#667085;font-size:14px;">A Pharmacy ID is assigned automatically when the pharmacy account is created.</p>';
                 return;
             }
-            if (input) input.value = pharmacyId;
             savePharmacyId(pharmacyId);
             wrap.innerHTML = '<p style="color:#667085;font-size:14px;">🔄 Loading inventory...</p>';
             try {
@@ -8139,7 +7783,7 @@
                 loadPharmacySummary(pharmacyId);
             } catch (error) {
                 console.error("Inventory table error:", error);
-                wrap.innerHTML = '<p style="color:#b42318;font-size:14px;">⚠️ Could not load inventory. Please check the Pharmacy ID.</p>';
+                wrap.innerHTML = '<p style="color:#b42318;font-size:14px;">Could not load this account’s pharmacy inventory. Please refresh and try again.</p>';
             }
         }
 
@@ -8235,7 +7879,7 @@
             if (!item) return;
             var availEl = document.getElementById("editAvail-" + id);
             var qtyEl = document.getElementById("editQty-" + id);
-            var pharmacyId = getStoredPharmacyId() || document.getElementById("inventoryPharmacyId").value.trim();
+            var pharmacyId = getStoredPharmacyId();
             var available = availEl ? availEl.checked : item.available;
             var quantity = qtyEl ? parseInt(qtyEl.value, 10) : item.quantity;
             if (isNaN(quantity) || quantity < 0) quantity = 0;
@@ -8266,14 +7910,9 @@
         (function initPharmacyPortal() {
             var stored = getStoredPharmacyId();
             if (!stored) return;
-            var dash = document.getElementById("dashboardPharmacyId");
-            if (dash) dash.value = stored;
-            var inv = document.getElementById("inventoryPharmacyId");
-            if (inv) inv.value = stored;
-            var upd = document.getElementById("pharmacyId");
-            if (upd) upd.value = stored;
             loadPharmacySummary(stored);
             loadPharmacyInventoryTable();
+            loadPharmacyProfile();
         })();
 
         showPage("home");
@@ -8335,7 +7974,7 @@
             var out = document.getElementById("regResult");
             try {
                 var d = await hvApi("/api/auth/register", { method: "POST", body: JSON.stringify({ name: document.getElementById("regName").value, email: document.getElementById("regEmail").value, phone: document.getElementById("regPhone").value, password: document.getElementById("regPassword").value, role: HV_PENDING_ROLE || document.getElementById("regRole").value, org_name: document.getElementById("regOrg").value }) });
-                if (d.pending) { out.innerHTML = "⏳ " + hvEsc(d.message); return; }
+                if (d.pending) { out.innerHTML = "Registration pending: " + hvEsc(d.message) + (d.pharmacy_code ? "<br><br>Your permanent Pharmacy ID: <b>" + hvEsc(d.pharmacy_code) + "</b>" : ""); return; }
                 HV_USER = d.user; localStorage.setItem("healviaUser", JSON.stringify(d.user));
                 hvSyncNav(); showPage(HV_ROLE_PAGE[d.user.role] || "patient");
             } catch (e) { out.innerHTML = "❌ " + hvEsc(e.message); }
@@ -8508,7 +8147,20 @@
         }
         /* ---------- PHARMACY ---------- */
         async function loadPharmacyLive() {
-            if (HV_USER && HV_USER.ref_id) { savePharmacyId(HV_USER.ref_id); loadPharmacySummary(HV_USER.ref_id); }
+            var pharmacyProfile = await loadPharmacyProfile();
+            if (HV_USER && HV_USER.role === "pharmacy" && HV_USER.ref_id) {
+                savePharmacyId(HV_USER.ref_id);
+                loadPharmacySummary(HV_USER.ref_id);
+                var page = document.getElementById("sp-pharmacy");
+                if (page) {
+                    var avatar = page.querySelector(".davatar .av"), identity = avatar && avatar.nextElementSibling;
+                    var name = pharmacyProfile && pharmacyProfile.name || HV_USER.org_name || HV_USER.name;
+                    if (avatar) avatar.textContent = String(name || "P").charAt(0).toUpperCase();
+                    if (identity) { var textNode = identity.firstChild; if (textNode && textNode.nodeType === 3) textNode.nodeValue = name || "Pharmacy"; if (identity.querySelector("small")) identity.querySelector("small").textContent = "Pharmacy"; }
+                    var title = page.querySelector(".dmain > .pview.on .dtitle");
+                    if (title && title.textContent.indexOf("Welcome back") === 0) title.textContent = "Welcome back, " + (name || "Pharmacy") + "!";
+                }
+            }
             var box = document.getElementById("livePharmacyOrders"); if (!box) return;
             try {
                 var od = await hvApi("/api/orders");
@@ -8597,7 +8249,7 @@
         hvHandleGoogleAuthReturn();
         document.addEventListener("DOMContentLoaded", function () { hvSyncNav(); });
     </script>
-    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=15";document.body.appendChild(x);})();</script>
+    <script>(function(){var x=document.createElement("script");x.src=(window.HEALVIA_API||"")+"/static/dashboards.js?v=18";document.body.appendChild(x);})();</script>
     <script>(function(){var y=document.createElement("script");y.src=(window.HEALVIA_API||"")+"/static/fixes.js?v=9";document.body.appendChild(y);})();</script>
     <script>(function(){var z=document.createElement("script");z.src=(window.HEALVIA_API||"")+"/static/triage-reviews.js?v=1";document.body.appendChild(z);})();</script>
 </body>

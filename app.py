@@ -424,32 +424,22 @@ def register_pharmacy():
     created_at = datetime.now().isoformat(timespec="seconds")
 
 
-    cursor.execute("""
-        INSERT INTO pharmacies
-        (
-            name,
-            owner_name,
-            phone,
-            address,
-            latitude,
-            longitude,
-            created_at
+    pharmacy_id = u.get("ref_id") if u["role"] == "pharmacy" else None
+    existing = cursor.execute("SELECT id FROM pharmacies WHERE id=?", (pharmacy_id,)).fetchone() if pharmacy_id else None
+    if existing:
+        cursor.execute(
+            "UPDATE pharmacies SET name=?,owner_name=?,phone=?,address=?,latitude=?,longitude=? WHERE id=?",
+            (name, owner_name, phone, address, latitude, longitude, pharmacy_id),
         )
-
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-
-    """, (
-        name,
-        owner_name,
-        phone,
-        address,
-        latitude,
-        longitude,
-        created_at
-    ))
-
-
-    pharmacy_id = cursor.lastrowid
+        cursor.execute("UPDATE users SET org_name=? WHERE id=?", (name, u["id"]))
+    else:
+        cursor.execute(
+            "INSERT INTO pharmacies(name,owner_name,phone,address,latitude,longitude,created_at) VALUES(?,?,?,?,?,?,?)",
+            (name, owner_name, phone, address, latitude, longitude, created_at),
+        )
+        pharmacy_id = cursor.lastrowid
+        if u["role"] == "pharmacy":
+            cursor.execute("UPDATE users SET ref_id=?,org_name=? WHERE id=?", (pharmacy_id, name, u["id"]))
 
     conn.commit()
 
@@ -462,9 +452,30 @@ def register_pharmacy():
 
         "message": "Pharmacy registered successfully.",
 
-        "pharmacy_id": pharmacy_id
+        "pharmacy_id": pharmacy_id,
+        "pharmacy_code": f"HV-PH-{int(pharmacy_id):06d}"
 
     })
+
+
+@app.route("/api/pharmacy/profile", methods=["GET"])
+def api_pharmacy_profile():
+    user = current_user()
+    if not user:
+        return jsonify({"success": False, "message": "Please login first."}), 401
+    if user["role"] != "pharmacy":
+        return jsonify({"success": False, "message": "Only pharmacy accounts can view this profile."}), 403
+    pharmacy_id = user.get("ref_id")
+    if not pharmacy_id:
+        return jsonify({"success": False, "message": "This pharmacy account has no assigned Pharmacy ID yet."}), 409
+    conn = get_db()
+    row = conn.execute("SELECT * FROM pharmacies WHERE id=?", (pharmacy_id,)).fetchone()
+    conn.close()
+    if not row:
+        return jsonify({"success": False, "message": "The pharmacy linked to this account could not be found."}), 404
+    pharmacy = dict(row)
+    pharmacy["pharmacy_code"] = f"HV-PH-{int(pharmacy_id):06d}"
+    return jsonify({"success": True, "pharmacy": pharmacy, "user": public_user(user)})
 
 
 # ==================================================
@@ -976,7 +987,9 @@ def init_v2_database():
         # Older demo databases used "City Hospital", which did not match the
         # seeded demo hospital account "City Care Hospital". Normalize those
         # demo doctor records and their unowned sample appointments on startup.
-        c.execute("UPDATE doctors SET hospital='City Care Hospital' WHERE name IN ('Dr. Sana Rizvi','Dr. Ahmed Khan') AND lower(trim(COALESCE(hospital,'')))='city hospital'")
+        # Keep the four seeded demo doctors attached to the demo hospital.
+        # Older demo data placed two of these doctors under other sample hospitals.
+        c.execute("UPDATE doctors SET hospital='City Care Hospital' WHERE name IN ('Dr. Sana Rizvi','Dr. Ahmed Khan','Dr. Khan','Dr. Ayesha Malik') AND lower(trim(COALESCE(hospital,''))) IN ('city hospital','health care center','general hospital')")
         c.execute("UPDATE appointments SET hospital=(SELECT hospital FROM doctors WHERE lower(name)=lower(appointments.doctor_name) ORDER BY id LIMIT 1) WHERE patient_id IS NULL AND doctor_name IN ('Dr. Sana Rizvi','Dr. Ahmed Khan')")
         if not c.execute("SELECT COUNT(*) FROM appointments").fetchone()[0]:
             for a in [("Ayesha Khan","Dr. Sana Rizvi","City Care Hospital","2026-11-28","11:30 AM","Skin check","Pending"),
@@ -1081,6 +1094,7 @@ def public_user(u):
         return None
     result = {k: u.get(k) for k in ("id","name","email","phone","role","org_name","ref_id","status")}
     result["patient_code"] = f"HV-P-{int(u['id']):06d}" if u.get("role") == "patient" and u.get("id") is not None else None
+    result["pharmacy_code"] = f"HV-PH-{int(u['ref_id']):06d}" if u.get("role") == "pharmacy" and u.get("ref_id") is not None else None
     return result
 
 def require_role(*roles):
@@ -1199,13 +1213,38 @@ def google_callback():
         row = conn.execute("SELECT * FROM users WHERE LOWER(email)=? AND role=?", (email, role)).fetchone()
         if row:
             user = dict(row)
+            if role == "pharmacy" and not user.get("ref_id"):
+                org_name = (user.get("org_name") or user["name"]).strip()
+                existing_pharmacy = conn.execute(
+                    "SELECT id FROM pharmacies WHERE lower(trim(name))=lower(trim(?)) "
+                    "AND id NOT IN (SELECT ref_id FROM users WHERE role='pharmacy' AND ref_id IS NOT NULL) "
+                    "ORDER BY id LIMIT 1",
+                    (org_name,),
+                ).fetchone()
+                if existing_pharmacy:
+                    pharmacy_id = existing_pharmacy["id"]
+                else:
+                    pharmacy_id = conn.execute(
+                        "INSERT INTO pharmacies(name,owner_name,phone,address,created_at) VALUES(?,?,?,?,?)",
+                        (org_name, user["name"], user.get("phone") or "", "", datetime.now().isoformat(timespec="seconds")),
+                    ).lastrowid
+                conn.execute("UPDATE users SET org_name=?,ref_id=? WHERE id=?", (org_name, pharmacy_id, user["id"]))
+                conn.commit()
+                user["org_name"], user["ref_id"] = org_name, pharmacy_id
         else:
             status = "Pending" if role in ("hospital", "pharmacy") else "Active"
+            org_name = name if role == "pharmacy" else None
+            pharmacy_id = None
+            if role == "pharmacy":
+                pharmacy_id = conn.execute(
+                    "INSERT INTO pharmacies(name,owner_name,phone,address,created_at) VALUES(?,?,?,?,?)",
+                    (name, name, "", "", datetime.now().isoformat(timespec="seconds")),
+                ).lastrowid
             conn.execute(
-                """INSERT INTO users(name,email,phone,password_hash,role,org_name,status,created_at)
-                   VALUES(?,?,?,?,?,?,?,?)""",
+                """INSERT INTO users(name,email,phone,password_hash,role,org_name,ref_id,status,created_at)
+                   VALUES(?,?,?,?,?,?,?,?,?)""",
                 (name, email, "", generate_password_hash(secrets.token_urlsafe(48)),
-                 role, None, status, datetime.now().isoformat(timespec="seconds")),
+                 role, org_name, pharmacy_id, status, datetime.now().isoformat(timespec="seconds")),
             )
             conn.commit()
             row = conn.execute("SELECT * FROM users WHERE LOWER(email)=? AND role=?", (email, role)).fetchone()
@@ -1236,15 +1275,29 @@ def api_register():
     status = "Active" if role == "patient" else "Pending"
     conn = get_db()
     try:
-        cur = conn.execute("INSERT INTO users(name,email,phone,password_hash,role,org_name,status,created_at) VALUES(?,?,?,?,?,?,?,?)",
-            (name, email, d.get("phone",""), generate_password_hash(pw), role, (d.get("org_name") or name), status, datetime.now().isoformat(timespec="seconds")))
+        org_name = (d.get("org_name") or name).strip()
+        pharmacy_id = None
+        if role == "pharmacy":
+            pharmacy_cursor = conn.execute(
+                "INSERT INTO pharmacies(name,owner_name,phone,address,created_at) VALUES(?,?,?,?,?)",
+                (org_name, name, (d.get("phone") or "").strip(), "", datetime.now().isoformat(timespec="seconds")),
+            )
+            pharmacy_id = pharmacy_cursor.lastrowid
+        cur = conn.execute(
+            "INSERT INTO users(name,email,phone,password_hash,role,org_name,ref_id,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (name, email, d.get("phone",""), generate_password_hash(pw), role, org_name, pharmacy_id, status, datetime.now().isoformat(timespec="seconds")),
+        )
         conn.commit(); uid = cur.lastrowid
     except Exception:
         conn.close(); return jsonify({"success": False, "message": "A " + role.title() + " account already exists for this email. Please login."}), 409
     row = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone(); conn.close()
     if status == "Pending":
-        return jsonify({"success": True, "pending": True,
-            "message": "Registration received! Your " + role + " account is waiting for Admin approval. You can login after the Admin approves it."})
+        response = {"success": True, "pending": True,
+            "message": "Registration received! Your " + role + " account is waiting for Admin approval. You can login after the Admin approves it."}
+        if role == "pharmacy" and row["ref_id"] is not None:
+            response["pharmacy_id"] = row["ref_id"]
+            response["pharmacy_code"] = f"HV-PH-{int(row['ref_id']):06d}"
+        return jsonify(response)
     session["user_id"] = uid
     return jsonify({"success": True, "user": public_user(dict(row))})
 
@@ -1388,17 +1441,23 @@ def api_delete_user(uid):
 @app.route("/api/doctors", methods=["GET","POST"])
 @require_role()
 def api_doctors():
-    if request.method == "POST" and current_user()["role"] not in ("admin", "hospital"):
+    user = current_user()
+    if request.method == "POST" and user["role"] not in ("admin", "hospital"):
         return jsonify({"success": False, "message": "Only admin or hospital accounts can add doctors."}), 403
     conn = get_db(); c = conn.cursor()
     if request.method == "POST":
         d = request.get_json(silent=True) or {}
         if not (d.get("name") or "").strip():
             return jsonify({"success": False, "message": "Doctor name is required."}), 400
+        doctor_hospital = (user.get("org_name") or user.get("name") or "").strip() if user["role"] == "hospital" else (d.get("hospital") or "").strip()
         c.execute("INSERT INTO doctors(name,specialty,hospital,phone,email,created_at) VALUES(?,?,?,?,?,?)",
-            (d.get("name",""), d.get("specialty",""), d.get("hospital",""), d.get("phone",""), d.get("email",""), datetime.now().isoformat(timespec="seconds")))
+            (d.get("name",""), d.get("specialty",""), doctor_hospital, d.get("phone",""), d.get("email",""), datetime.now().isoformat(timespec="seconds")))
         conn.commit()
-    rows = c.execute("SELECT * FROM doctors ORDER BY name").fetchall(); conn.close()
+    if user["role"] == "hospital":
+        rows = c.execute("SELECT * FROM doctors WHERE lower(trim(COALESCE(hospital,'')))=lower(trim(?)) ORDER BY name", (user.get("org_name") or user.get("name") or "",)).fetchall()
+    else:
+        rows = c.execute("SELECT * FROM doctors ORDER BY name").fetchall()
+    conn.close()
     return jsonify({"success": True, "doctors": [dict(r) for r in rows]})
 
 @app.route("/api/hospitals", methods=["GET","POST"])
@@ -1416,6 +1475,61 @@ def api_hospitals():
         conn.commit()
     rows = c.execute("SELECT * FROM hospitals ORDER BY name").fetchall(); conn.close()
     return jsonify({"success": True, "hospitals": [dict(r) for r in rows]})
+
+@app.route("/api/hospital/profile", methods=["POST"])
+@require_role("hospital")
+def api_update_hospital_profile():
+    user = current_user()
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    location = (data.get("location") or "").strip()
+    email = (data.get("email") or "").strip().lower()
+    if not name or len(name) > 160:
+        return jsonify({"success": False, "message": "Enter a hospital name (160 characters or fewer)."}), 400
+    if len(location) > 300:
+        return jsonify({"success": False, "message": "Location must be 300 characters or fewer."}), 400
+    if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        return jsonify({"success": False, "message": "Enter a valid hospital email address."}), 400
+
+    conn = get_db(); c = conn.cursor()
+    old_org = (user.get("org_name") or user.get("name") or "").strip()
+    hospital = c.execute(
+        "SELECT id FROM hospitals WHERE lower(trim(name))=lower(trim(?)) ORDER BY id LIMIT 1", (old_org,)
+    ).fetchone()
+    duplicate = None
+    if name.casefold() != old_org.casefold():
+        duplicate = c.execute(
+            "SELECT id FROM hospitals WHERE lower(trim(name))=lower(trim(?)) AND (? IS NULL OR id<>?) LIMIT 1",
+            (name, hospital["id"] if hospital else None, hospital["id"] if hospital else None),
+        ).fetchone()
+    if duplicate:
+        conn.close()
+        return jsonify({"success": False, "message": "A hospital with that name already exists."}), 409
+    if hospital:
+        c.execute("UPDATE hospitals SET name=?,location=?,email=? WHERE id=?", (name, location, email, hospital["id"]))
+    else:
+        c.execute(
+            "INSERT INTO hospitals(name,location,type,phone,email,created_at) VALUES(?,?,?,?,?,?)",
+            (name, location, "", user.get("phone") or "", email, datetime.now().isoformat(timespec="seconds")),
+        )
+    c.execute(
+        "UPDATE users SET org_name=? WHERE id=? OR "
+        "(role='hospital' AND lower(trim(COALESCE(org_name,'')))=lower(trim(?)))",
+        (name, user["id"], old_org),
+    )
+    for table, column in (("doctors", "hospital"), ("appointments", "hospital"),
+                          ("health_records", "hospital_org"), ("notifications", "target_org")):
+        query = "UPDATE {table} SET {column}=? WHERE lower(trim(COALESCE({column},'')))=lower(trim(?))".format(
+            table=table, column=column
+        )
+        c.execute(query, (name, old_org))
+    conn.commit()
+    updated = c.execute(
+        "SELECT * FROM hospitals WHERE lower(trim(name))=lower(trim(?)) ORDER BY id LIMIT 1", (name,)
+    ).fetchone()
+    updated_user = c.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
+    conn.close()
+    return jsonify({"success": True, "hospital": dict(updated), "user": public_user(dict(updated_user))})
 
 @app.route("/api/appointments", methods=["GET","POST"])
 @require_role()
@@ -2126,11 +2240,49 @@ def init_extra():
             conn.execute(f"ALTER TABLE {t} ADD COLUMN {col}")
         except sqlite3.OperationalError:
             pass
+    pending_pharmacy_accounts = conn.execute(
+        "SELECT id,name,phone,org_name FROM users WHERE role='pharmacy' AND (ref_id IS NULL OR ref_id=0)"
+    ).fetchall()
+    for account in pending_pharmacy_accounts:
+        pharmacy_name = (account["org_name"] or account["name"] or "Pharmacy").strip()
+        existing = conn.execute(
+            "SELECT id FROM pharmacies WHERE lower(trim(name))=lower(trim(?)) "
+            "AND id NOT IN (SELECT ref_id FROM users WHERE role='pharmacy' AND ref_id IS NOT NULL) "
+            "ORDER BY id LIMIT 1",
+            (pharmacy_name,),
+        ).fetchone()
+        if existing:
+            pharmacy_id = existing["id"]
+        else:
+            pharmacy_id = conn.execute(
+                "INSERT INTO pharmacies(name,owner_name,phone,address,created_at) VALUES(?,?,?,?,?)",
+                (pharmacy_name, account["name"], account["phone"] or "", "", datetime.now().isoformat(timespec="seconds")),
+            ).lastrowid
+        conn.execute("UPDATE users SET org_name=?,ref_id=? WHERE id=?", (pharmacy_name, pharmacy_id, account["id"]))
     if DEMO_MODE:
         conn.execute(
             "UPDATE health_records SET hospital_org='City Care Hospital' "
             "WHERE hospital_org IS NULL AND patient_id=(SELECT id FROM users WHERE email='patient@example.com') "
             "AND title IN ('Medical History','Allergies','Vaccination')"
+        )
+    # These rows are demo inbox content. Keep them attached to the demo
+    # patient so they never appear in newly registered users' Messages.
+    demo_patient = conn.execute(
+        "SELECT id FROM users WHERE LOWER(email)=? AND role='patient'",
+        ("patient@example.com",),
+    ).fetchone()
+    demo_patient_id = demo_patient["id"] if demo_patient else None
+    demo_messages = [
+        ("New order #ORD1024 received", "A new medicine order was received."),
+        ("Low stock: Omeprazole", "Omeprazole stock is running low."),
+        ("New Scheme Update", "Government scheme updated."),
+        ("Appointment Reminder", "Your appointment tomorrow."),
+    ]
+    for title, message in demo_messages:
+        conn.execute(
+            "UPDATE notifications SET target_role='demo',target_user_id=? "
+            "WHERE title=? AND message=? AND target_user_id IS NULL",
+            (demo_patient_id, title, message),
         )
     conn.execute("CREATE TABLE IF NOT EXISTS sms_log (id INTEGER PRIMARY KEY AUTOINCREMENT, to_number TEXT, text TEXT, status TEXT, detail TEXT, created_at TEXT)")
     conn.execute("CREATE TABLE IF NOT EXISTS support_tickets (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, name TEXT, "
